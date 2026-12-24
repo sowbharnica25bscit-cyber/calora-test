@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [7191aa3] - 2026-12-24 15:28:34 IST
+
+- **Progression**: `2addb8f` --> `12f7194` --> `7191aa3`
+- **Old Commit Hash**: `2addb8f` (changelog commit: `12f7194`)
+- **New Commit Hash**: `7191aa3`
+- **Timestamp (IST)**: `2026-12-24 15:28:34 IST`
+- **Commit Message**: `feat(callora): implement phases 11-15 contacts, groups, announcements, alerts, and notifications`
+
+### Progression Summary
+Upgraded Emergency Contacts (Phase 11) with priority reordering, phone and SMS actions, member assignments, and offline cache toggles.
+Added admin-managed Contact Groups (Phase 12) for Neighbourhood, Family, Building, and Volunteer coordination inside the Contacts screen.
+Enhanced Announcements (Phase 13) with media/image previews, scheduling, category filters, and read/unread tracking, and expanded Emergency Alerts (Phase 14) with instructions, affected members, and receipt confirmation.
+Integrated Push Notifications (Phase 15) with an inbox, unread badge, channel preferences, and simulated delivery triggers; verified with zero analyzer issues and 17/17 passing tests.
+
+### Keylogger Report
+Checked latest keylog setup/keylogger/Windows/logs/2026-12-24__15-06-58.log (3.8 KB, last written 2026-12-24 15:24:32).
+It covers this session's prompt activity in VS Code requesting Phases 11-15; unrelated browser activity earlier in the log is omitted for privacy.
+All Dart models, controller workflows, UI screens, and widget tests for Phases 11-15 were authored and verified by the assistant using flutter analyze and flutter test.
+
+---
+
 ## [2addb8f] - 2026-12-24 15:13:51 IST
 
 - **Progression**: `630804b` --> `4616f0e` --> `2addb8f`
