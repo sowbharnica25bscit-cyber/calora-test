@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [2addb8f] - 2026-12-24 15:13:51 IST
+
+- **Progression**: `630804b` --> `4616f0e` --> `2addb8f`
+- **Old Commit Hash**: `630804b` (changelog commit: `4616f0e`)
+- **New Commit Hash**: `2addb8f`
+- **Timestamp (IST)**: `2026-12-24 15:13:51 IST`
+- **Commit Message**: `feat(callora): implement phases 6-10 onboarding, auth, community setup, profiles, and dashboard`
+
+### Progression Summary
+Upgraded the 3-step onboarding flow (Phase 6) with detailed local coordination, emergency contact management, and safety alert/privacy walkthroughs.
+Implemented multi-method authentication (Phase 7) covering email/password, phone OTP, and Google sign-in with validation, loading states, password recovery, and error handling.
+Added Community Onboarding (Phase 8) to join via invite code, invitation link, or search, or create a new hub, plus editable Member Profiles with privacy settings (Phase 9) and an expanded Dashboard with quick actions and status controls (Phase 10).
+Verified zero analyzer issues and 14/14 passing widget tests across all Callora screens and flows.
+
+### Keylogger Report
+Checked latest keylog setup/keylogger/Windows/logs/2026-12-24__15-06-58.log (1.8 KB, last written 2026-12-24 15:11:52).
+It records unrelated browser sign-in activity (omitted for privacy) followed by the user typing 'continue the resumed process of phase 6-10' in VS Code.
+All Dart source, model, screen, and test changes for Phases 6-10 were authored and verified by the assistant using flutter analyze and flutter test.
+
+---
+
 ## [630804b] - 2026-12-24 14:44:57 IST
 
 - **Progression**: `f72830f` --> `27b71fb` --> `630804b`
