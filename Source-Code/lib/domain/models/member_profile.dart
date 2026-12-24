@@ -1,3 +1,5 @@
+import 'package:material_ui/material_ui.dart';
+
 import '../enums/user_role.dart';
 
 /// Current availability state of a community member.
@@ -18,29 +20,94 @@ extension AvailabilityStatusX on AvailabilityStatus {
   }
 }
 
-/// Community member profile including contact, unit, role, and readiness info.
+/// Built-in avatar style presets so members can customize their photograph
+/// offline without external network dependencies.
+enum ProfilePhotoPreset {
+  tealShield(label: 'Shield Teal', colorValue: 0xFF0F766E, icon: Icons.person_rounded),
+  amberBeacon(label: 'Amber Watch', colorValue: 0xFFB45309, icon: Icons.volunteer_activism_rounded),
+  cobaltResponder(label: 'Responder Blue', colorValue: 0xFF0369A1, icon: Icons.health_and_safety_rounded),
+  emeraldNeighbor(label: 'Emerald Aid', colorValue: 0xFF15803D, icon: Icons.home_rounded);
+
+  const ProfilePhotoPreset({
+    required this.label,
+    required this.colorValue,
+    required this.icon,
+  });
+
+  final String label;
+  final int colorValue;
+  final IconData icon;
+}
+
+/// Privacy preferences controlling what neighbor tiers can see on a profile.
+class MemberPrivacySettings {
+  const MemberPrivacySettings({
+    this.sharePhoneWithNeighbors = true,
+    this.shareAddressWithNeighbors = true,
+    this.medicalNotesRespondersOnly = true,
+    this.shareLiveLocation = true,
+  });
+
+  final bool sharePhoneWithNeighbors;
+  final bool shareAddressWithNeighbors;
+  final bool medicalNotesRespondersOnly;
+  final bool shareLiveLocation;
+
+  MemberPrivacySettings copyWith({
+    bool? sharePhoneWithNeighbors,
+    bool? shareAddressWithNeighbors,
+    bool? medicalNotesRespondersOnly,
+    bool? shareLiveLocation,
+  }) {
+    return MemberPrivacySettings(
+      sharePhoneWithNeighbors:
+          sharePhoneWithNeighbors ?? this.sharePhoneWithNeighbors,
+      shareAddressWithNeighbors:
+          shareAddressWithNeighbors ?? this.shareAddressWithNeighbors,
+      medicalNotesRespondersOnly:
+          medicalNotesRespondersOnly ?? this.medicalNotesRespondersOnly,
+      shareLiveLocation: shareLiveLocation ?? this.shareLiveLocation,
+    );
+  }
+}
+
+/// Community member profile including photograph, contact, neighborhood address,
+/// emergency relationship, medical notes, role, and privacy settings.
 class MemberProfile {
   const MemberProfile({
     required this.id,
     required this.fullName,
-    required this.unitLabel,
+    required this.addressOrNeighborhood,
     required this.phone,
     required this.role,
     required this.availability,
     required this.isVerified,
-    required this.medicalOrAccessNote,
+    required this.emergencyRelationship,
+    required this.medicalNotes,
     required this.locationShareEnabled,
+    this.email = '',
+    this.photoUrl = '',
+    this.photoPreset = ProfilePhotoPreset.tealShield,
+    this.privacy = const MemberPrivacySettings(),
   });
 
   final String id;
   final String fullName;
-  final String unitLabel;
+  final String addressOrNeighborhood;
   final String phone;
   final UserRole role;
   final AvailabilityStatus availability;
   final bool isVerified;
-  final String medicalOrAccessNote;
+  final String emergencyRelationship;
+  final String medicalNotes;
   final bool locationShareEnabled;
+  final String email;
+  final String photoUrl;
+  final ProfilePhotoPreset photoPreset;
+  final MemberPrivacySettings privacy;
+
+  String get unitLabel => addressOrNeighborhood;
+  String get medicalOrAccessNote => medicalNotes;
 
   String get initials {
     final parts = fullName.trim().split(RegExp(r'\s+'));
@@ -51,24 +118,36 @@ class MemberProfile {
 
   MemberProfile copyWith({
     String? fullName,
-    String? unitLabel,
+    String? addressOrNeighborhood,
     String? phone,
     UserRole? role,
     AvailabilityStatus? availability,
     bool? isVerified,
-    String? medicalOrAccessNote,
+    String? emergencyRelationship,
+    String? medicalNotes,
     bool? locationShareEnabled,
+    String? email,
+    String? photoUrl,
+    ProfilePhotoPreset? photoPreset,
+    MemberPrivacySettings? privacy,
   }) {
     return MemberProfile(
       id: id,
       fullName: fullName ?? this.fullName,
-      unitLabel: unitLabel ?? this.unitLabel,
+      addressOrNeighborhood:
+          addressOrNeighborhood ?? this.addressOrNeighborhood,
       phone: phone ?? this.phone,
       role: role ?? this.role,
       availability: availability ?? this.availability,
       isVerified: isVerified ?? this.isVerified,
-      medicalOrAccessNote: medicalOrAccessNote ?? this.medicalOrAccessNote,
+      emergencyRelationship:
+          emergencyRelationship ?? this.emergencyRelationship,
+      medicalNotes: medicalNotes ?? this.medicalNotes,
       locationShareEnabled: locationShareEnabled ?? this.locationShareEnabled,
+      email: email ?? this.email,
+      photoUrl: photoUrl ?? this.photoUrl,
+      photoPreset: photoPreset ?? this.photoPreset,
+      privacy: privacy ?? this.privacy,
     );
   }
 }

@@ -9,8 +9,8 @@ import '../../../domain/enums/user_role.dart';
 import '../../../shared/widgets/callora_buttons.dart';
 import '../../../shared/widgets/callora_cards.dart';
 
-/// Three-step onboarding screen introducing community coordination, emergency
-/// contacts & alerts, and privacy-first location sharing.
+/// Phase 6: Three-step onboarding flow explaining local community coordination,
+/// emergency contact management, and safety alerts.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.controller});
 
@@ -27,24 +27,42 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const List<_OnboardingStep> _steps = [
     _OnboardingStep(
       icon: CalloraIcons.community,
-      title: 'Coordinate Your Local Block',
+      eyebrow: 'Step 1 of 3 • Community Coordination',
+      title: 'Local Community Coordination',
       body:
-          'Connect with verified neighbors, view pinned community announcements, and collaborate across Residents, Block Coordinators, Admins, and Responders.',
-      highlight: 'Role-Based Access keeps community channels calm and trusted.',
+          'Connect with verified neighbors in your sector, read pinned community announcements, and coordinate mutual aid with Block Coordinators and Responders.',
+      bullets: [
+        'Sector-wide announcements & utility advisories',
+        'Live neighbor availability & wellness check-ins',
+        'Clear Role-Based Access across residents and coordinators',
+      ],
+      highlight: 'Trusted local channels stay organized during disruptions.',
     ),
     _OnboardingStep(
       icon: CalloraIcons.contacts,
-      title: 'One-Tap Emergency Contacts & Alerts',
+      eyebrow: 'Step 2 of 3 • Emergency Contacts',
+      title: 'Emergency Contact Management',
       body:
-          'Keep prioritized medical, fire, watch, utility, and family contacts on standby alongside tiered Critical SOS, Urgent, and Advisory alerts.',
-      highlight: 'Built for high legibility in stressful, low-light moments.',
+          'Keep regional dispatch, medical triage, neighborhood watch, utility crews, and personal family ICE numbers prioritized and reachable in one tap.',
+      bullets: [
+        'Pin primary ICE contacts at the top of your directory',
+        'Filter immediately by Medical, Fire & Rescue, Watch, or Family',
+        'Offline-cached contact list works even with weak signal',
+      ],
+      highlight: 'Designed for calm, instant access under stress.',
     ),
     _OnboardingStep(
-      icon: CalloraIcons.locationOn,
-      title: 'Privacy-First Location Sharing',
+      icon: CalloraIcons.alerts,
+      eyebrow: 'Step 3 of 3 • Safety Alerts & Privacy',
+      title: 'Safety Alerts & Location Sharing',
       body:
-          'Share only your approximate neighborhood zone by default, with time-boxed exact beacons reserved for active SOS emergencies.',
-      highlight: 'You control zone vs. exact beacon precision anytime.',
+          'Receive tiered Critical SOS, Urgent, and Advisory safety alerts while keeping your daily location approximate until an emergency triggers.',
+      bullets: [
+        'Three clear alert tiers with responder acknowledgment status',
+        'Approximate zone sharing by default for everyday privacy',
+        'Optional Critical SOS override shares an exact responder beacon',
+      ],
+      highlight: 'You stay in control of precision and visibility.',
     ),
   ];
 
@@ -56,13 +74,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _finishOnboarding() {
     widget.controller.completeOnboarding();
-    Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard);
+    Navigator.of(context).pushReplacementNamed(
+      widget.controller.hasJoinedCommunity
+          ? AppRoutes.dashboard
+          : AppRoutes.communityOnboarding,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.calloraColors;
     final isLast = _currentPage == _steps.length - 1;
+    final finishLabel = widget.controller.hasJoinedCommunity
+        ? 'Enter Dashboard'
+        : 'Choose Community';
 
     return Scaffold(
       appBar: AppBar(
@@ -77,7 +102,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
+            constraints: const BoxConstraints(maxWidth: 540),
             child: Padding(
               padding: const EdgeInsets.all(CalloraSpacing.lg),
               child: Column(
@@ -86,11 +111,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     title:
                         'Signed in as ${widget.controller.currentUser.fullName}',
                     subtitle:
-                        '${widget.controller.activeCommunity.name} • ${widget.controller.currentRole.label}',
+                        '${widget.controller.authProviderLabel} • ${widget.controller.currentRole.label}',
                     icon: CalloraIcons.forRole(widget.controller.currentRole),
                     tone: CalloraTone.primary,
                   ),
-                  const SizedBox(height: CalloraSpacing.lg),
+                  const SizedBox(height: CalloraSpacing.md),
+                  LinearProgressIndicator(
+                    value: (_currentPage + 1) / _steps.length,
+                    minHeight: 6,
+                    borderRadius: BorderRadius.circular(CalloraRadii.pill),
+                    backgroundColor: colors.surfaceMuted,
+                    color: colors.primary,
+                  ),
+                  const SizedBox(height: CalloraSpacing.md),
                   Expanded(
                     child: PageView.builder(
                       controller: _pageController,
@@ -111,6 +144,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
+                                      CalloraToneChip(
+                                        label: step.eyebrow,
+                                        tone: CalloraTone.primary,
+                                      ),
+                                      const SizedBox(height: CalloraSpacing.md),
                                       CalloraIconBadge(
                                         icon: step.icon,
                                         backgroundColor:
@@ -136,6 +174,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                         ),
                                       ),
                                       const SizedBox(height: CalloraSpacing.md),
+                                      ...step.bullets.map(
+                                        (bullet) => Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: CalloraSpacing.xs,
+                                          ),
+                                          child: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Icon(
+                                                CalloraIcons.checkCircle,
+                                                size: 18,
+                                                color: colors.primary,
+                                              ),
+                                              const SizedBox(
+                                                width: CalloraSpacing.xs,
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  bullet,
+                                                  style: context
+                                                      .textTheme.bodySmall
+                                                      ?.copyWith(
+                                                    color: colors.textPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: CalloraSpacing.sm),
                                       CalloraToneChip(
                                         label: step.highlight,
                                         icon: CalloraIcons.verified,
@@ -163,7 +233,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         height: 8,
                         decoration: BoxDecoration(
                           color: active ? colors.primary : colors.borderStrong,
-                          borderRadius: BorderRadius.circular(CalloraRadii.pill),
+                          borderRadius:
+                              BorderRadius.circular(CalloraRadii.pill),
                         ),
                       );
                     }),
@@ -189,7 +260,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       Expanded(
                         flex: 2,
                         child: CalloraButton(
-                          label: isLast ? 'Enter Dashboard' : 'Next',
+                          label: isLast ? finishLabel : 'Next',
                           icon: isLast
                               ? Icons.check_rounded
                               : Icons.arrow_forward_rounded,
@@ -220,13 +291,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 class _OnboardingStep {
   const _OnboardingStep({
     required this.icon,
+    required this.eyebrow,
     required this.title,
     required this.body,
+    required this.bullets,
     required this.highlight,
   });
 
   final IconData icon;
+  final String eyebrow;
   final String title;
   final String body;
+  final List<String> bullets;
   final String highlight;
 }

@@ -5,6 +5,7 @@ import '../../core/theme/callora_spacing.dart';
 import '../../core/theme/callora_theme.dart';
 import '../../domain/enums/user_role.dart';
 import '../../domain/models/alert_item.dart';
+import '../../domain/models/member_profile.dart';
 
 /// Base surface card with consistent Callora border, spacing, and optional accent strip.
 class CalloraCard extends StatelessWidget {
@@ -225,6 +226,54 @@ class CalloraToneChip extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Consistent member photograph / preset avatar with offline initials fallback.
+class CalloraMemberAvatar extends StatelessWidget {
+  const CalloraMemberAvatar({
+    super.key,
+    required this.member,
+    this.radius = 22,
+  });
+
+  final MemberProfile member;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.calloraColors;
+    final presetColor = Color(member.photoPreset.colorValue);
+    final hasPhotoUrl = member.photoUrl.trim().startsWith('http');
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: presetColor.withValues(alpha: 0.16),
+      foregroundColor: presetColor,
+      child: hasPhotoUrl
+          ? ClipOval(
+              child: Image.network(
+                member.photoUrl.trim(),
+                width: radius * 2,
+                height: radius * 2,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Text(
+                  member.initials,
+                  style: context.textTheme.titleMedium?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            )
+          : Text(
+              member.initials,
+              style: context.textTheme.titleMedium?.copyWith(
+                color: presetColor,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
     );
   }
 }

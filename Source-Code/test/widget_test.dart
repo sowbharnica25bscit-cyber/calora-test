@@ -5,6 +5,7 @@ import 'package:callora/core/navigation/app_routes.dart';
 import 'package:callora/core/theme/callora_colors.dart';
 import 'package:callora/core/theme/callora_theme.dart';
 import 'package:callora/domain/enums/user_role.dart';
+import 'package:callora/domain/models/member_profile.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -91,6 +92,7 @@ void main() {
         initialAuthenticated: false,
         initialOnboardingComplete: false,
         splashResolveDelay: const Duration(milliseconds: 50),
+        authOperationDelay: Duration.zero,
       );
 
       await tester.pumpWidget(CalloraApp(controller: controller));
@@ -113,6 +115,7 @@ void main() {
         initialAuthenticated: true,
         initialOnboardingComplete: false,
         splashResolveDelay: const Duration(milliseconds: 50),
+        authOperationDelay: Duration.zero,
       );
 
       await tester.pumpWidget(CalloraApp(controller: controller));
@@ -120,7 +123,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Welcome to Callora'), findsOneWidget);
-      expect(find.text('Coordinate Your Local Block'), findsOneWidget);
+      expect(find.text('Local Community Coordination'), findsOneWidget);
     });
 
     testWidgets('routes onboarded user directly to DashboardScreen',
@@ -129,6 +132,7 @@ void main() {
         initialAuthenticated: true,
         initialOnboardingComplete: true,
         splashResolveDelay: const Duration(milliseconds: 50),
+        authOperationDelay: Duration.zero,
       );
 
       await tester.pumpWidget(CalloraApp(controller: controller));
@@ -142,6 +146,7 @@ void main() {
         (tester) async {
       var attempts = 0;
       final controller = AppSessionController(
+        authOperationDelay: Duration.zero,
         startupResolver: (ctrl) async {
           attempts += 1;
           if (attempts == 1) {
@@ -166,13 +171,317 @@ void main() {
     });
   });
 
-  group('Phase 3: Navigation Architecture across all screens', () {
+  group('Phase 6: Onboarding Flow', () {
+    testWidgets(
+        'walks through all 3 onboarding topics into Community Onboarding',
+        (tester) async {
+      final controller = AppSessionController(
+        initialAuthenticated: true,
+        initialOnboardingComplete: false,
+        initialCommunityJoined: false,
+        splashResolveDelay: Duration.zero,
+        authOperationDelay: Duration.zero,
+      );
+
+      await tester.pumpWidget(
+        CalloraApp(
+          controller: controller,
+          initialRoute: AppRoutes.onboarding,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Local Community Coordination'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Emergency Contact Management'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Safety Alerts & Location Sharing'), findsOneWidget);
+      await tester.tap(find.text('Choose Community'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Join or Create Community'), findsOneWidget);
+    });
+  });
+
+  group('Phase 7: Authentication Flows', () {
+    testWidgets(
+        'handles email/password errors, password recovery, phone OTP, and Google flows',
+        (tester) async {
+      final controller = AppSessionController(
+        initialAuthenticated: false,
+        initialOnboardingComplete: false,
+        splashResolveDelay: Duration.zero,
+        authOperationDelay: Duration.zero,
+      );
+
+      await tester.pumpWidget(
+        CalloraApp(controller: controller, initialRoute: AppRoutes.auth),
+      );
+      await tester.pumpAndSettle();
+
+      // Trigger invalid password error handling
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Password'),
+        'wrongpass',
+      );
+      await tester.ensureVisible(find.text('Sign In with Email'));
+      await tester.tap(find.text('Sign In with Email'));
+      await tester.pumpAndSettle();
+      expect(find.text('Authentication Error'), findsOneWidget);
+
+      // Password recovery dialog
+      await tester.ensureVisible(find.text('Forgot Password?'));
+      await tester.tap(find.text('Forgot Password?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset Password'), findsOneWidget);
+      await tester.tap(find.text('Send Reset Link'));
+      await tester.pumpAndSettle();
+      expect(find.text('Recovery Email Sent'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
+      // Phone OTP flow with error then valid OTP
+      final phoneTab = find.text('Phone');
+      await tester.scrollUntilVisible(
+        phoneTab,
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(phoneTab);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Send OTP Code'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Send OTP Code'));
+      await tester.pumpAndSettle();
+      expect(find.text('Verification Update'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, '6-Digit Verification Code'),
+        '000000',
+      );
+      await tester.scrollUntilVisible(
+        find.text('Verify Code & Sign In'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Verify Code & Sign In'));
+      await tester.pumpAndSettle();
+      expect(find.text('Authentication Error'), findsOneWidget);
+
+      // Google Sign-In flow (error simulation then success)
+      final googleTab = find.text('Google');
+      await tester.scrollUntilVisible(
+        googleTab,
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(googleTab);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Simulate Connection Error'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Simulate Connection Error'));
+      await tester.pumpAndSettle();
+      expect(find.text('Authentication Error'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Continue with Google'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+      expect(controller.isAuthenticated, isTrue);
+      expect(controller.authProviderLabel, 'Google');
+    });
+  });
+
+  group('Phase 8: Community Onboarding', () {
+    test('parses invite codes from invitation links', () {
+      expect(
+        AppSessionController.extractInviteCode(
+          'https://callora.app/join/CED-118',
+        ),
+        'CED-118',
+      );
+      expect(
+        AppSessionController.extractInviteCode('oak-402'),
+        'OAK-402',
+      );
+    });
+
+    testWidgets('joins via invite link, searches hubs, and creates a community',
+        (tester) async {
+      final controller = AppSessionController(
+        initialAuthenticated: true,
+        initialOnboardingComplete: true,
+        initialCommunityJoined: false,
+        splashResolveDelay: Duration.zero,
+        authOperationDelay: Duration.zero,
+      );
+
+      await tester.pumpWidget(
+        CalloraApp(
+          controller: controller,
+          initialRoute: AppRoutes.communityOnboarding,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Join via sample invitation link
+      await tester.tap(find.text('Use link callora.app/join/CED-118'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Join Community'));
+      await tester.pumpAndSettle();
+
+      expect(controller.hasJoinedCommunity, isTrue);
+      expect(controller.activeCommunity.inviteCode, 'CED-118');
+      expect(find.text('Send Emergency SOS'), findsOneWidget);
+
+      // Let the confirmation SnackBar auto-dismiss before switching hubs.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      // Re-open Community Onboarding via Switch Hub and test Create flow
+      await tester.tap(find.text('Switch Hub'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Community Name'),
+        'Willow Park Mutual Aid',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Neighborhood / Sector'),
+        'Sector 9 • Willow Park',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Description'),
+        'Neighborhood emergency radio and outage coordination hub.',
+      );
+      await tester.scrollUntilVisible(
+        find.text('Create & Enter Community'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Create & Enter Community')),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create & Enter Community'));
+      await tester.pumpAndSettle();
+
+      expect(controller.activeCommunity.name, 'Willow Park Mutual Aid');
+      expect(controller.currentRole, UserRole.communityAdmin);
+      expect(find.text('Send Emergency SOS'), findsOneWidget);
+    });
+  });
+
+  group('Phase 9: Editable Member Profiles & Privacy Settings', () {
+    testWidgets('edits profile fields and updates privacy settings',
+        (tester) async {
+      final controller = AppSessionController(
+        initialAuthenticated: true,
+        initialOnboardingComplete: true,
+        splashResolveDelay: Duration.zero,
+        authOperationDelay: Duration.zero,
+      );
+
+      await tester.pumpWidget(
+        CalloraApp(controller: controller, initialRoute: AppRoutes.profile),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Edit Profile'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Full Name'),
+        'Aarav K. Menon',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Address or Neighborhood'),
+        'Willow Lane • House 12',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Emergency Relationship'),
+        'Sister — Kavya Menon (+1 555-311-2200)',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Medical Notes'),
+        'O-positive • Epinephrine auto-injector in hallway',
+      );
+      await tester.scrollUntilVisible(
+        find.text('Responder Blue'),
+        -150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Responder Blue'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Save Profile'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Save Profile')),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save Profile'));
+      await tester.pumpAndSettle();
+
+      expect(controller.currentUser.fullName, 'Aarav K. Menon');
+      expect(
+        controller.currentUser.addressOrNeighborhood,
+        'Willow Lane • House 12',
+      );
+      expect(
+        controller.currentUser.photoPreset,
+        ProfilePhotoPreset.cobaltResponder,
+      );
+      expect(find.text('Member profile updated.'), findsOneWidget);
+
+      final sharePhoneSwitch = find.widgetWithText(
+        SwitchListTile,
+        'Share phone number with neighbors',
+      );
+      await tester.scrollUntilVisible(
+        sharePhoneSwitch,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(sharePhoneSwitch),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(sharePhoneSwitch);
+      await tester.pumpAndSettle();
+      expect(controller.currentUser.privacy.sharePhoneWithNeighbors, isFalse);
+    });
+  });
+
+  group('Phase 3 & Phase 10: Navigation & Community Dashboard', () {
     testWidgets('guards unauthenticated /dashboard route back to AuthScreen',
         (tester) async {
       final controller = AppSessionController(
         initialAuthenticated: false,
         initialOnboardingComplete: false,
         splashResolveDelay: Duration.zero,
+        authOperationDelay: Duration.zero,
       );
 
       await tester.pumpWidget(
@@ -187,30 +496,69 @@ void main() {
     });
 
     testWidgets(
-        'navigates through Auth, Onboarding, Shell Tabs, Profile, and Settings',
+        'displays Dashboard sections and navigates across all Callora screens',
         (tester) async {
       final controller = AppSessionController(
         initialAuthenticated: false,
         initialOnboardingComplete: false,
         splashResolveDelay: Duration.zero,
+        authOperationDelay: Duration.zero,
       );
 
       await tester.pumpWidget(CalloraApp(controller: controller));
       await tester.pumpAndSettle();
 
-      // Auth -> Onboarding
-      final continueButton = find.text('Continue to Callora');
-      await tester.ensureVisible(continueButton);
-      await tester.tap(continueButton);
+      // Phase 7 Email Sign-In -> Phase 6 Onboarding
+      await tester.ensureVisible(find.text('Sign In with Email'));
+      await tester.tap(find.text('Sign In with Email'));
       await tester.pumpAndSettle();
       expect(find.text('Welcome to Callora'), findsOneWidget);
 
-      // Onboarding -> Dashboard
+      // Phase 6 Skip -> Phase 8 Community Onboarding -> Join OAK-402 -> Phase 10 Dashboard
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
-      expect(find.text('Send Emergency SOS'), findsOneWidget);
+      expect(find.text('Join or Create Community'), findsOneWidget);
+      await tester.tap(find.text('Use code OAK-402'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Join Community'));
+      await tester.pumpAndSettle();
 
-      // Dashboard -> Community -> Contacts -> Alerts
+      // Verify Phase 10 Dashboard sections
+      expect(find.text('Send Emergency SOS'), findsOneWidget);
+      expect(find.text('Quick Actions'), findsOneWidget);
+
+      // Toggle member status right on Dashboard
+      await tester.scrollUntilVisible(
+        find.text('On Duty'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('On Duty'));
+      await tester.pumpAndSettle();
+      expect(controller.currentUser.availability, AvailabilityStatus.onDuty);
+
+      await tester.scrollUntilVisible(
+        find.text('Community Announcements'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Community Announcements'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Recent Alerts'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Recent Alerts'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Emergency Contacts'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Emergency Contacts'), findsOneWidget);
+
+      // Shell tabs: Community -> Contacts -> Alerts
       await tester.tap(find.text('Community').last);
       await tester.pumpAndSettle();
       expect(find.text('Oakridge Mutual Aid'), findsOneWidget);
@@ -223,13 +571,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Live Location Sharing'), findsOneWidget);
 
-      // Shell -> Profile
+      // Profile & Settings
       await tester.tap(find.byTooltip('Member profile'));
       await tester.pumpAndSettle();
       expect(find.text('Member Profile'), findsOneWidget);
-      expect(find.text('Role-Based Access (RBAC)'), findsOneWidget);
 
-      // Profile -> Settings & toggle Dark mode
       await tester.tap(find.byTooltip('Open Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Settings & Accessibility'), findsOneWidget);

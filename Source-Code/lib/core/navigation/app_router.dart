@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_session_controller.dart';
 import '../../features/auth/presentation/auth_screen.dart';
+import '../../features/community/presentation/community_onboarding_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
@@ -49,8 +50,15 @@ class AppRouter {
       if (!controller.isAuthenticated) {
         return AppRoutes.auth;
       }
-      if (!controller.hasCompletedOnboarding) {
+      if (!controller.hasCompletedOnboarding &&
+          requested != AppRoutes.communityOnboarding) {
         return AppRoutes.onboarding;
+      }
+      if (!controller.hasJoinedCommunity &&
+          requested != AppRoutes.communityOnboarding &&
+          requested != AppRoutes.settings &&
+          requested != AppRoutes.profile) {
+        return AppRoutes.communityOnboarding;
       }
     }
 
@@ -73,6 +81,8 @@ class AppRouter {
       AppRoutes.splash => SplashScreen(controller: controller),
       AppRoutes.auth => AuthScreen(controller: controller),
       AppRoutes.onboarding => OnboardingScreen(controller: controller),
+      AppRoutes.communityOnboarding =>
+        CommunityOnboardingScreen(controller: controller),
       AppRoutes.profile => ProfileScreen(controller: controller),
       AppRoutes.settings => SettingsScreen(controller: controller),
       _ => SplashScreen(controller: controller),

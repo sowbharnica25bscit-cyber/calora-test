@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_session_controller.dart';
-import '../../../core/constants/callora_features.dart';
 import '../../../core/navigation/app_routes.dart';
 import '../../../core/theme/callora_icons.dart';
 import '../../../core/theme/callora_spacing.dart';
@@ -12,9 +11,10 @@ import '../../../domain/models/location_share.dart';
 import '../../../domain/models/member_profile.dart';
 import '../../../shared/widgets/callora_buttons.dart';
 import '../../../shared/widgets/callora_cards.dart';
+import '../../../shared/widgets/callora_inputs.dart';
 
-/// Main operational dashboard aggregating SOS access, community status,
-/// active alerts, pinned notices, and emergency contacts.
+/// Phase 10: Main community dashboard aggregating announcements, recent alerts,
+/// emergency contacts, live member status, and quick actions.
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
     super.key,
@@ -47,7 +47,7 @@ class DashboardScreen extends StatelessWidget {
               onPressed: () {
                 controller.broadcastAlert(
                   title:
-                      'SOS assistance requested at ${controller.currentUser.unitLabel}',
+                      'SOS assistance requested at ${controller.currentUser.addressOrNeighborhood}',
                   description:
                       'Immediate resident check-in requested via Quick SOS.',
                   severity: AlertSeverity.critical,
@@ -77,10 +77,19 @@ class DashboardScreen extends StatelessWidget {
     final location = controller.locationShare;
     final primaryContacts =
         controller.contacts.where((c) => c.isPrimary).take(3).toList();
-    final activeAlerts = controller.alerts
-        .where((a) => a.status != AlertStatus.resolved)
-        .toList();
-    final pinnedAnnouncement = controller.announcements.first;
+    final recentAlerts = controller.alerts.take(2).toList();
+    final activeAlertCount = controller.activeAlertCount;
+    final topAnnouncements = [...controller.announcements]
+      ..sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0));
+    final visibleAnnouncements = topAnnouncements.take(2).toList();
+
+    final availableMembers = controller.members
+        .where(
+          (m) =>
+              m.availability == AvailabilityStatus.available ||
+              m.availability == AvailabilityStatus.onDuty,
+        )
+        .length;
 
     return ListView(
       padding: CalloraSpacing.screenPadding,
@@ -89,24 +98,62 @@ class DashboardScreen extends StatelessWidget {
           onPressed: () => _confirmQuickSos(context),
         ),
         const SizedBox(height: CalloraSpacing.md),
+        Text('Quick Actions', style: context.textTheme.titleMedium),
+        const SizedBox(height: CalloraSpacing.xs),
+        Wrap(
+          spacing: CalloraSpacing.xs,
+          runSpacing: CalloraSpacing.xs,
+          children: [
+            _QuickActionButton(
+              icon: CalloraIcons.alerts,
+              label: 'Post Alert',
+              onTap: () => onNavigateTab(CalloraTab.alerts),
+            ),
+            _QuickActionButton(
+              icon: location.isActive
+                  ? CalloraIcons.locationOn
+                  : CalloraIcons.locationOff,
+              label: location.isActive ? 'Pause Location' : 'Share Location',
+              onTap: controller.toggleLocationSharing,
+            ),
+            _QuickActionButton(
+              icon: CalloraIcons.contacts,
+              label: 'Emergency Call',
+              onTap: () => onNavigateTab(CalloraTab.contacts),
+            ),
+            _QuickActionButton(
+              icon: CalloraIcons.profile,
+              label: 'Edit Profile',
+              onTap: () => Navigator.of(context).pushNamed(AppRoutes.profile),
+            ),
+            _QuickActionButton(
+              icon: CalloraIcons.community,
+              label: 'Switch Hub',
+              onTap: () => Navigator.of(context)
+                  .pushNamed(AppRoutes.communityOnboarding),
+            ),
+          ],
+        ),
+        const SizedBox(height: CalloraSpacing.md),
         CalloraCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
+                  CalloraMemberAvatar(member: user, radius: 24),
+                  const SizedBox(width: CalloraSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Hello, ${user.fullName}',
-                          style: context.textTheme.titleLarge,
+                          'Member Status • ${user.fullName}',
+                          style: context.textTheme.titleMedium,
                         ),
-                        const SizedBox(height: 2),
                         Text(
-                          '${community.zoneLabel} • Code ${community.inviteCode}',
-                          style: context.textTheme.bodyMedium,
+                          '${community.name} (${community.inviteCode}) • ${user.addressOrNeighborhood}',
+                          style: context.textTheme.bodySmall,
                         ),
                       ],
                     ),
@@ -118,22 +165,38 @@ class DashboardScreen extends StatelessWidget {
               Wrap(
                 spacing: CalloraSpacing.xs,
                 runSpacing: CalloraSpacing.xs,
+                children: AvailabilityStatus.values.map((status) {
+                  return CalloraFilterChip(
+                    label: status.label,
+                    selected: user.availability == status,
+                    onSelected: () => controller.updateAvailability(status),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: CalloraSpacing.sm),
+              Wrap(
+                spacing: CalloraSpacing.xs,
+                runSpacing: CalloraSpacing.xs,
                 children: [
                   CalloraToneChip(
-                    label: '${community.memberCount} members',
+                    label: '$availableMembers ready neighbors',
+                    icon: CalloraIcons.checkCircle,
+                    tone: CalloraTone.success,
+                  ),
+                  CalloraToneChip(
+                    label: '${community.memberCount} total members',
                     icon: CalloraIcons.community,
                     tone: CalloraTone.primary,
                   ),
                   CalloraToneChip(
-                    label: '${community.activeCoordinatorCount} coordinators',
-                    icon: CalloraIcons.verified,
-                    tone: CalloraTone.info,
-                  ),
-                  CalloraToneChip(
-                    label: user.availability.label,
-                    icon: CalloraIcons.checkCircle,
-                    tone: user.availability == AvailabilityStatus.available
-                        ? CalloraTone.success
+                    label: location.isActive
+                        ? '${location.precision.label} On'
+                        : 'Location Paused',
+                    icon: location.isActive
+                        ? CalloraIcons.locationOn
+                        : CalloraIcons.locationOff,
+                    tone: location.isActive
+                        ? CalloraTone.info
                         : CalloraTone.warning,
                   ),
                 ],
@@ -142,33 +205,15 @@ class DashboardScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: CalloraSpacing.md),
-        CalloraStatusBanner(
-          title: location.isActive
-              ? 'Location Sharing On (${location.precision.label})'
-              : 'Location Sharing Paused',
-          subtitle: location.isActive
-              ? '${location.zoneLabel} • ${location.expiresInLabel}'
-              : 'Zone and beacon sharing disabled until toggled or SOS triggered.',
-          icon: location.isActive
-              ? CalloraIcons.locationOn
-              : CalloraIcons.locationOff,
-          tone: location.isActive ? CalloraTone.success : CalloraTone.warning,
-          trailing: Switch(
-            value: location.isActive,
-            onChanged: (_) => controller.toggleLocationSharing(),
-          ),
-        ),
-        const SizedBox(height: CalloraSpacing.md),
         Row(
           children: [
             Expanded(
               child: _MetricCard(
                 label: 'Active Alerts',
-                value: '${activeAlerts.length}',
+                value: '$activeAlertCount',
                 icon: CalloraIcons.alerts,
-                toneColor: activeAlerts.isNotEmpty
-                    ? colors.emergency
-                    : colors.success,
+                toneColor:
+                    activeAlertCount > 0 ? colors.emergency : colors.success,
                 onTap: () => onNavigateTab(CalloraTab.alerts),
               ),
             ),
@@ -185,7 +230,7 @@ class DashboardScreen extends StatelessWidget {
             const SizedBox(width: CalloraSpacing.sm),
             Expanded(
               child: _MetricCard(
-                label: 'Bulletins',
+                label: 'Announcements',
                 value: '${controller.announcements.length}',
                 icon: CalloraIcons.announcement,
                 toneColor: colors.secondary,
@@ -196,7 +241,115 @@ class DashboardScreen extends StatelessWidget {
         ),
         const SizedBox(height: CalloraSpacing.lg),
         _SectionHeader(
-          title: 'Priority Emergency Contacts',
+          title: 'Community Announcements',
+          actionLabel: 'All Notices',
+          onAction: () => onNavigateTab(CalloraTab.community),
+        ),
+        const SizedBox(height: CalloraSpacing.xs),
+        ...visibleAnnouncements.map(
+          (notice) => Padding(
+            padding: const EdgeInsets.only(bottom: CalloraSpacing.xs),
+            child: CalloraCard(
+              accentColor: notice.isPinned ? colors.primary : null,
+              onTap: () => onNavigateTab(CalloraTab.community),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CalloraIconBadge(
+                    icon: CalloraIcons.forAnnouncementCategory(notice.category),
+                    backgroundColor: colors.secondaryContainer,
+                    foregroundColor: colors.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: CalloraSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                notice.title,
+                                style: context.textTheme.titleSmall,
+                              ),
+                            ),
+                            if (notice.isPinned)
+                              Icon(
+                                CalloraIcons.pin,
+                                size: 16,
+                                color: colors.primary,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          notice.body,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${notice.authorName} • ${notice.publishedLabel}',
+                          style: context.textTheme.labelSmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: CalloraSpacing.md),
+        _SectionHeader(
+          title: 'Recent Alerts',
+          actionLabel: 'All Alerts',
+          onAction: () => onNavigateTab(CalloraTab.alerts),
+        ),
+        const SizedBox(height: CalloraSpacing.xs),
+        ...recentAlerts.map(
+          (alert) => Padding(
+            padding: const EdgeInsets.only(bottom: CalloraSpacing.xs),
+            child: CalloraCard(
+              accentColor: switch (alert.severity) {
+                AlertSeverity.critical => colors.emergency,
+                AlertSeverity.urgent => colors.warning,
+                AlertSeverity.advisory => colors.info,
+              },
+              onTap: () => onNavigateTab(CalloraTab.alerts),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CalloraSeverityBadge(severity: alert.severity),
+                      const SizedBox(width: CalloraSpacing.xs),
+                      CalloraToneChip(
+                        label: alert.status.label,
+                        tone: alert.status == AlertStatus.resolved
+                            ? CalloraTone.success
+                            : CalloraTone.primary,
+                      ),
+                      const Spacer(),
+                      Text(
+                        alert.createdAtLabel,
+                        style: context.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: CalloraSpacing.xs),
+                  Text(alert.title, style: context.textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(alert.description, style: context.textTheme.bodyMedium),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: CalloraSpacing.md),
+        _SectionHeader(
+          title: 'Emergency Contacts',
           actionLabel: 'All Contacts',
           onAction: () => onNavigateTab(CalloraTab.contacts),
         ),
@@ -205,7 +358,15 @@ class DashboardScreen extends StatelessWidget {
           (contact) => Padding(
             padding: const EdgeInsets.only(bottom: CalloraSpacing.xs),
             child: CalloraCard(
-              onTap: () => onNavigateTab(CalloraTab.contacts),
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Ready to dial ${contact.name} (${contact.phone})',
+                    ),
+                  ),
+                );
+              },
               child: Row(
                 children: [
                   CalloraIconBadge(
@@ -239,96 +400,29 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: CalloraSpacing.md),
-        _SectionHeader(
-          title: 'Latest Community Activity',
-          actionLabel: 'View Alerts',
-          onAction: () => onNavigateTab(CalloraTab.alerts),
-        ),
-        const SizedBox(height: CalloraSpacing.xs),
-        if (activeAlerts.isNotEmpty)
-          CalloraCard(
-            accentColor: colors.warning,
-            onTap: () => onNavigateTab(CalloraTab.alerts),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    CalloraSeverityBadge(severity: activeAlerts.first.severity),
-                    const Spacer(),
-                    Text(
-                      activeAlerts.first.createdAtLabel,
-                      style: context.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: CalloraSpacing.xs),
-                Text(
-                  activeAlerts.first.title,
-                  style: context.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  activeAlerts.first.description,
-                  style: context.textTheme.bodyMedium,
-                ),
-              ],
-            ),
-          ),
-        const SizedBox(height: CalloraSpacing.xs),
-        CalloraCard(
-          onTap: () => onNavigateTab(CalloraTab.community),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CalloraIconBadge(
-                icon: CalloraIcons.announcement,
-                backgroundColor: colors.secondaryContainer,
-                foregroundColor: colors.onSecondaryContainer,
-              ),
-              const SizedBox(width: CalloraSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      pinnedAnnouncement.title,
-                      style: context.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      pinnedAnnouncement.body,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: CalloraSpacing.lg),
-        Text(
-          'Callora Modules',
-          style: context.textTheme.titleMedium,
-        ),
-        const SizedBox(height: CalloraSpacing.xs),
-        Wrap(
-          spacing: CalloraSpacing.xs,
-          runSpacing: CalloraSpacing.xs,
-          children: CalloraFeatures.all.map((feature) {
-            final locked = feature.requiredPermission != null &&
-                !controller.hasPermission(feature.requiredPermission!);
-            return CalloraToneChip(
-              label: locked ? '${feature.title} (View)' : feature.title,
-              icon: locked ? Icons.visibility_outlined : CalloraIcons.verified,
-              tone: locked ? CalloraTone.warning : CalloraTone.primary,
-            );
-          }).toList(),
-        ),
       ],
+    );
+  }
+}
+
+class _QuickActionButton extends StatelessWidget {
+  const _QuickActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return CalloraButton(
+      label: label,
+      icon: icon,
+      variant: CalloraButtonVariant.tonal,
+      onPressed: onTap,
     );
   }
 }

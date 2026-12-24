@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_session_controller.dart';
+import '../../../core/navigation/app_routes.dart';
 import '../../../core/theme/callora_icons.dart';
 import '../../../core/theme/callora_spacing.dart';
 import '../../../core/theme/callora_theme.dart';
@@ -177,6 +178,15 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: CalloraSpacing.sm),
+              CalloraButton(
+                label: 'Switch or Create Community',
+                icon: Icons.swap_horiz_rounded,
+                variant: CalloraButtonVariant.outlined,
+                expanded: true,
+                onPressed: () => Navigator.of(context)
+                    .pushNamed(AppRoutes.communityOnboarding),
+              ),
             ],
           ),
         ),
@@ -311,11 +321,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
-                          backgroundColor: colors.primaryContainer,
-                          foregroundColor: colors.onPrimaryContainer,
-                          child: Text(member.initials),
-                        ),
+                        CalloraMemberAvatar(member: member, radius: 22),
                         const SizedBox(width: CalloraSpacing.sm),
                         Expanded(
                           child: Column(

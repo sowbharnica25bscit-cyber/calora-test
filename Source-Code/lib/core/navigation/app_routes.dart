@@ -7,6 +7,7 @@ abstract final class AppRoutes {
   static const String splash = '/splash';
   static const String auth = '/auth';
   static const String onboarding = '/onboarding';
+  static const String communityOnboarding = '/community-onboarding';
   static const String dashboard = '/dashboard';
   static const String community = '/community';
   static const String contacts = '/contacts';
@@ -22,6 +23,7 @@ abstract final class AppRoutes {
   };
 
   static const Set<String> authenticatedRoutes = {
+    communityOnboarding,
     dashboard,
     community,
     contacts,
