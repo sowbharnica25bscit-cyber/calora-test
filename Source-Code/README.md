@@ -1,20 +1,31 @@
-# Source-Code/
+# Source-Code/ — Callora
 
-The Flutter application lives here. All `flutter` commands run from this folder.
+Flutter application for **Callora**, a mobile application for local community coordination, emergency contacts, safety alerts, announcements, opt-in location sharing, and role-based access control.
+
+## Folder Structure (`lib/`)
+
+```text
+lib/
+├── main.dart
+├── app/                 # Root app widget & session state controller
+├── core/
+│   ├── constants/       # Feature definitions & RBAC metadata
+│   ├── navigation/      # Routes, router & guards
+│   └── theme/           # Callora Design System (colors, type, spacing, icons, a11y, light/dark)
+├── data/                # Local offline-first seed repositories
+├── domain/              # Enums and immutable models for communities, contacts, alerts, roles
+├── shared/widgets/      # Reusable Callora buttons, inputs, cards, and navigation shell
+└── features/            # Screen modules (splash, auth, onboarding, dashboard, community, contacts, alerts, profile, settings)
+```
+
+## Commands
 
 ```powershell
 cd Source-Code
 flutter pub get
+flutter analyze
+flutter test
 flutter run -d chrome --web-port=8080
-flutter run            # Android device / emulator
+flutter run
 flutter build apk --release
 ```
-
-## Starting a new project here
-
-If this folder is empty, scaffold the app in place:
-
-```powershell
-flutter create . --project-name <your_app> --org com.example --platforms=android,web
-```
-

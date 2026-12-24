@@ -1,0 +1,174 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/app_session_controller.dart';
+import '../../../core/navigation/app_routes.dart';
+import '../../../core/theme/callora_icons.dart';
+import '../../../core/theme/callora_spacing.dart';
+import '../../../core/theme/callora_theme.dart';
+import '../../../shared/widgets/callora_buttons.dart';
+import '../../../shared/widgets/callora_cards.dart';
+
+/// Settings screen managing Dark Mode, High-Contrast accessibility, touch target
+/// sizing, text scaling, reduced motion, onboarding replay, and sign-out.
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key, required this.controller});
+
+  final AppSessionController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Settings & Accessibility'),
+          ),
+          body: ListView(
+            padding: CalloraSpacing.screenPadding,
+            children: [
+              CalloraCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(CalloraIcons.darkMode),
+                        const SizedBox(width: CalloraSpacing.xs),
+                        Text(
+                          'Appearance & Dark Mode',
+                          style: context.textTheme.titleMedium,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: CalloraSpacing.sm),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<ThemeMode>(
+                        segments: const [
+                          ButtonSegment(
+                            value: ThemeMode.system,
+                            label: Text('System'),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.light,
+                            label: Text('Light'),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.dark,
+                            label: Text('Dark'),
+                          ),
+                        ],
+                        selected: {controller.themeMode},
+                        onSelectionChanged: (modes) =>
+                            controller.setThemeMode(modes.first),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: CalloraSpacing.md),
+              CalloraCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(CalloraIcons.accessibility),
+                        const SizedBox(width: CalloraSpacing.xs),
+                        Text(
+                          'Accessibility Styles',
+                          style: context.textTheme.titleMedium,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: CalloraSpacing.xs),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('High Contrast Palette'),
+                      subtitle: const Text(
+                        'Boosts text, border, and emergency badge contrast',
+                      ),
+                      value: controller.highContrast,
+                      onChanged: controller.setHighContrast,
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Large Touch Targets (56dp)'),
+                      subtitle: const Text(
+                        'Increases minimum button and navigation bar hit heights',
+                      ),
+                      value: controller.largeTouchTargets,
+                      onChanged: controller.setLargeTouchTargets,
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Large Text Scale (1.15x)'),
+                      subtitle: const Text(
+                        'Enforces larger readable typography across screens',
+                      ),
+                      value: controller.largeTextMode,
+                      onChanged: controller.setLargeTextMode,
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Reduce Motion'),
+                      subtitle: const Text(
+                        'Disables splash pulsing and screen transition fades',
+                      ),
+                      value: controller.reduceMotion,
+                      onChanged: controller.setReduceMotion,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: CalloraSpacing.md),
+              CalloraCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Session & Onboarding',
+                      style: context.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: CalloraSpacing.sm),
+                    CalloraButton(
+                      label: 'Replay Onboarding Walkthrough',
+                      icon: Icons.play_circle_outline_rounded,
+                      variant: CalloraButtonVariant.tonal,
+                      expanded: true,
+                      onPressed: () {
+                        controller.resetOnboarding();
+                        Navigator.of(context).pushNamedAndRemoveUntil(
+                          AppRoutes.onboarding,
+                          (_) => false,
+                        );
+                      },
+                    ),
+                    const SizedBox(height: CalloraSpacing.sm),
+                    CalloraButton(
+                      label: 'Sign Out of ${controller.activeCommunity.inviteCode}',
+                      icon: Icons.logout_rounded,
+                      variant: CalloraButtonVariant.outlined,
+                      expanded: true,
+                      onPressed: () {
+                        controller.signOut();
+                        Navigator.of(context).pushNamedAndRemoveUntil(
+                          AppRoutes.auth,
+                          (_) => false,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
