@@ -132,6 +132,26 @@ class DashboardScreen extends StatelessWidget {
               onTap: () => Navigator.of(context)
                   .pushNamed(AppRoutes.communityOnboarding),
             ),
+            _QuickActionButton(
+              icon: Icons.forum_outlined,
+              label: 'Messages',
+              onTap: () => Navigator.of(context).pushNamed(AppRoutes.messages),
+            ),
+            _QuickActionButton(
+              icon: Icons.map_outlined,
+              label: 'Safety Map',
+              onTap: () => Navigator.of(context).pushNamed(AppRoutes.map),
+            ),
+            _QuickActionButton(
+              icon: Icons.admin_panel_settings_outlined,
+              label: 'Admin Tools',
+              onTap: () => Navigator.of(context).pushNamed(AppRoutes.admin),
+            ),
+            _QuickActionButton(
+              icon: Icons.offline_pin_outlined,
+              label: 'Offline Cache',
+              onTap: () => Navigator.of(context).pushNamed(AppRoutes.offline),
+            ),
           ],
         ),
         const SizedBox(height: CalloraSpacing.md),

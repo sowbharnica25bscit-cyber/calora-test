@@ -20,6 +20,22 @@ extension AvailabilityStatusX on AvailabilityStatus {
   }
 }
 
+/// Live incident safety-check status (Phase 18).
+enum SafetyCheckStatus { safe, needAssistance, unavailable }
+
+extension SafetyCheckStatusX on SafetyCheckStatus {
+  String get label {
+    switch (this) {
+      case SafetyCheckStatus.safe:
+        return 'Safe';
+      case SafetyCheckStatus.needAssistance:
+        return 'Need Assistance';
+      case SafetyCheckStatus.unavailable:
+        return 'Unavailable';
+    }
+  }
+}
+
 /// Built-in avatar style presets so members can customize their photograph
 /// offline without external network dependencies.
 enum ProfilePhotoPreset {
@@ -72,7 +88,7 @@ class MemberPrivacySettings {
 }
 
 /// Community member profile including photograph, contact, neighborhood address,
-/// emergency relationship, medical notes, role, and privacy settings.
+/// emergency relationship, medical notes, safety-check status, role, and privacy settings.
 class MemberProfile {
   const MemberProfile({
     required this.id,
@@ -89,6 +105,8 @@ class MemberProfile {
     this.photoUrl = '',
     this.photoPreset = ProfilePhotoPreset.tealShield,
     this.privacy = const MemberPrivacySettings(),
+    this.safetyStatus = SafetyCheckStatus.safe,
+    this.lastSafetyCheckLabel = 'Checked in 12m ago',
   });
 
   final String id;
@@ -105,6 +123,8 @@ class MemberProfile {
   final String photoUrl;
   final ProfilePhotoPreset photoPreset;
   final MemberPrivacySettings privacy;
+  final SafetyCheckStatus safetyStatus;
+  final String lastSafetyCheckLabel;
 
   String get unitLabel => addressOrNeighborhood;
   String get medicalOrAccessNote => medicalNotes;
@@ -130,6 +150,8 @@ class MemberProfile {
     String? photoUrl,
     ProfilePhotoPreset? photoPreset,
     MemberPrivacySettings? privacy,
+    SafetyCheckStatus? safetyStatus,
+    String? lastSafetyCheckLabel,
   }) {
     return MemberProfile(
       id: id,
@@ -148,6 +170,8 @@ class MemberProfile {
       photoUrl: photoUrl ?? this.photoUrl,
       photoPreset: photoPreset ?? this.photoPreset,
       privacy: privacy ?? this.privacy,
+      safetyStatus: safetyStatus ?? this.safetyStatus,
+      lastSafetyCheckLabel: lastSafetyCheckLabel ?? this.lastSafetyCheckLabel,
     );
   }
 }

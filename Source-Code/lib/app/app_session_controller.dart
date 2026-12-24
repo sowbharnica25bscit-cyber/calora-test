@@ -9,7 +9,11 @@ import '../domain/models/community.dart';
 import '../domain/models/contact_group.dart';
 import '../domain/models/emergency_contact.dart';
 import '../domain/models/location_share.dart';
+import '../domain/models/map_location.dart';
 import '../domain/models/member_profile.dart';
+import '../domain/models/message_item.dart';
+import '../domain/models/moderation_record.dart';
+import '../domain/models/offline_cache_snapshot.dart';
 import '../domain/models/push_notification_item.dart';
 
 /// Auth result returned by async sign-in and recovery workflows.
@@ -68,6 +72,17 @@ class AppSessionController extends ChangeNotifier {
       List.of(CalloraSeedData.notifications);
   PushNotificationPreferences _notificationPreferences =
       const PushNotificationPreferences();
+  final List<MessageThread> _threads = List.of(CalloraSeedData.messageThreads);
+  List<ChatMessage> _messages = List.of(CalloraSeedData.messages);
+  final CommunityBoundary _boundary = CalloraSeedData.defaultBoundary;
+  List<MapLocationPin> _mapPins = List.of(CalloraSeedData.mapPins);
+  List<CommunityInvitation> _invitations =
+      List.of(CalloraSeedData.invitations);
+  List<ModerationWarning> _warnings = List.of(CalloraSeedData.warnings);
+  List<SafetyReport> _reports = List.of(CalloraSeedData.reports);
+  CommunityGovernanceSettings _governance =
+      const CommunityGovernanceSettings();
+  OfflineCacheSnapshot _offlineCache = CalloraSeedData.defaultOfflineSnapshot;
   LocationShare _locationShare = CalloraSeedData.defaultLocationShare;
 
   bool get isAuthenticated => _isAuthenticated;
@@ -93,7 +108,33 @@ class AppSessionController extends ChangeNotifier {
       List.unmodifiable(_notifications);
   PushNotificationPreferences get notificationPreferences =>
       _notificationPreferences;
+  List<MessageThread> get messageThreads => List.unmodifiable(_threads);
+  List<ChatMessage> get messages => List.unmodifiable(_messages);
+  CommunityBoundary get communityBoundary => _boundary;
+  List<MapLocationPin> get mapPins => List.unmodifiable(_mapPins);
+  List<CommunityInvitation> get invitations => List.unmodifiable(_invitations);
+  List<ModerationWarning> get warnings => List.unmodifiable(_warnings);
+  List<SafetyReport> get reports => List.unmodifiable(_reports);
+  CommunityGovernanceSettings get governance => _governance;
+  OfflineCacheSnapshot get offlineCache => _offlineCache;
   LocationShare get locationShare => _locationShare;
+
+  bool get canModerate =>
+      hasPermission(RolePermission.manageMembers) ||
+      hasPermission(RolePermission.resolveAlerts);
+
+  bool get canCurrentRolePostAnnouncement {
+    switch (_currentUser.role) {
+      case UserRole.communityAdmin:
+        return true;
+      case UserRole.blockCoordinator:
+        return _governance.coordinatorsCanPostAnnouncements;
+      case UserRole.emergencyResponder:
+        return _governance.respondersCanPostAnnouncements;
+      case UserRole.resident:
+        return _governance.residentsCanPostAnnouncements;
+    }
+  }
 
   int get activeAlertCount =>
       _alerts.where((a) => a.status != AlertStatus.resolved).length;
@@ -901,6 +942,223 @@ class AppSessionController extends ChangeNotifier {
 
   void updateNotificationPreferences(PushNotificationPreferences prefs) {
     _notificationPreferences = prefs;
+    notifyListeners();
+  }
+
+  // Phase 16: Community Messaging & Moderation
+  List<ChatMessage> messagesForThread(String threadId) {
+    return _messages.where((m) => m.threadId == threadId).toList();
+  }
+
+  void sendMessage({
+    required String threadId,
+    required String text,
+    String imageUrl = '',
+    String imageCaption = '',
+  }) {
+    final cleanText = text.trim();
+    if (cleanText.isEmpty && imageUrl.trim().isEmpty && imageCaption.trim().isEmpty) {
+      return;
+    }
+    final msg = ChatMessage(
+      id: 'msg-${DateTime.now().millisecondsSinceEpoch}',
+      threadId: threadId,
+      senderName: _currentUser.fullName,
+      text: cleanText,
+      timestampLabel: 'Just now',
+      imageUrl: imageUrl.trim(),
+      imageCaption: imageCaption.trim(),
+      isRead: true,
+      isFromCurrentUser: true,
+    );
+    _messages = [..._messages, msg];
+    final threadMatches = _threads.where((t) => t.id == threadId);
+    final threadTitle =
+        threadMatches.isEmpty ? 'Community Chat' : threadMatches.first.title;
+    _pushNotificationInternal(
+      title: 'Group Message: $threadTitle',
+      body: '${_currentUser.fullName}: ${cleanText.isEmpty ? "Sent an image" : cleanText}',
+      category: NotificationCategory.groupMessage,
+      targetRoute: AppRoutes.messages,
+    );
+    notifyListeners();
+  }
+
+  void markThreadRead(String threadId) {
+    _messages = _messages
+        .map((m) => m.threadId == threadId ? m.copyWith(isRead: true) : m)
+        .toList();
+    notifyListeners();
+  }
+
+  void moderateMessage(
+    String messageId,
+    MessageModerationStatus status, {
+    String note = '',
+  }) {
+    if (!canModerate && status == MessageModerationStatus.removed) return;
+    _messages = _messages
+        .map(
+          (m) => m.id == messageId
+              ? m.copyWith(
+                  moderationStatus: status,
+                  moderationNote: note.trim(),
+                )
+              : m,
+        )
+        .toList();
+    notifyListeners();
+  }
+
+  // Phase 17: Community Safety Map Pin Creation
+  void addMapPin({
+    required String title,
+    required MapLocationType type,
+    required String description,
+    required String zoneLabel,
+    double x = 0.5,
+    double y = 0.5,
+  }) {
+    final pin = MapLocationPin(
+      id: 'pin-${DateTime.now().millisecondsSinceEpoch}',
+      title: title.trim(),
+      type: type,
+      description: description.trim(),
+      x: x.clamp(0.08, 0.92),
+      y: y.clamp(0.1, 0.9),
+      zoneLabel: zoneLabel.trim(),
+    );
+    _mapPins = [pin, ..._mapPins];
+    notifyListeners();
+  }
+
+  // Phase 18: Live Safety Status Check-In
+  void updateSafetyStatus(SafetyCheckStatus status) {
+    _currentUser = _currentUser.copyWith(
+      safetyStatus: status,
+      lastSafetyCheckLabel: 'Updated just now',
+    );
+    _syncCurrentUserInMembers();
+    if (status == SafetyCheckStatus.needAssistance) {
+      broadcastAlert(
+        title: '${_currentUser.fullName} marked Need Assistance',
+        description:
+            'Live safety-check escalation from ${_currentUser.addressOrNeighborhood}.',
+        severity: AlertSeverity.critical,
+        zoneLabel: _currentUser.addressOrNeighborhood,
+        affectedMemberName: _currentUser.fullName,
+        instructions: 'Nearest Block Coordinator please verify status immediately.',
+        includeExactBeacon: true,
+      );
+      return;
+    }
+    notifyListeners();
+  }
+
+  // Phase 19: Admin & Moderator Tools
+  void toggleMemberVerification(String memberId) {
+    if (!canModerate) return;
+    _members = _members
+        .map((m) => m.id == memberId ? m.copyWith(isVerified: !m.isVerified) : m)
+        .toList();
+    if (_currentUser.id == memberId) {
+      _currentUser =
+          _currentUser.copyWith(isVerified: !_currentUser.isVerified);
+    }
+    notifyListeners();
+  }
+
+  void createInvitation({required String label, required String code}) {
+    if (!canModerate) return;
+    final cleanCode = code.trim().toUpperCase();
+    if (cleanCode.isEmpty) return;
+    final invite = CommunityInvitation(
+      id: 'inv-${DateTime.now().millisecondsSinceEpoch}',
+      code: cleanCode,
+      label: label.trim().isEmpty ? 'Community Invite' : label.trim(),
+      usesLabel: '0 / 50 used',
+      isActive: true,
+    );
+    _invitations = [invite, ..._invitations];
+    notifyListeners();
+  }
+
+  void toggleInvitationActive(String id) {
+    if (!canModerate) return;
+    _invitations = _invitations
+        .map((i) => i.id == id ? i.copyWith(isActive: !i.isActive) : i)
+        .toList();
+    notifyListeners();
+  }
+
+  void issueWarning({
+    required String targetMemberName,
+    required String reason,
+  }) {
+    if (!canModerate) return;
+    final warning = ModerationWarning(
+      id: 'warn-${DateTime.now().millisecondsSinceEpoch}',
+      targetMemberName: targetMemberName.trim(),
+      reason: reason.trim(),
+      issuedByName: _currentUser.fullName,
+      timestampLabel: 'Just now',
+    );
+    _warnings = [warning, ..._warnings];
+    notifyListeners();
+  }
+
+  void advanceReportStatus(String reportId) {
+    if (!canModerate) return;
+    _reports = _reports.map((r) {
+      if (r.id != reportId) return r;
+      final next = switch (r.status) {
+        ReportStatus.open => ReportStatus.reviewing,
+        ReportStatus.reviewing => ReportStatus.resolved,
+        ReportStatus.resolved => ReportStatus.resolved,
+      };
+      return r.copyWith(status: next);
+    }).toList();
+    notifyListeners();
+  }
+
+  void updateGovernanceSettings(CommunityGovernanceSettings next) {
+    if (!hasPermission(RolePermission.manageMembers)) return;
+    _governance = next;
+    notifyListeners();
+  }
+
+  // Phase 20: Offline & Local Storage Cache Sync
+  void syncOfflineCache() {
+    final offlineContacts = _contacts.where((c) => c.isAvailableOffline).length;
+    final instructionCount = _alerts.length;
+    final estimatedKb =
+        (offlineContacts * 14) + (_announcements.length * 36) + (instructionCount * 18) + 28;
+    _offlineCache = _offlineCache.copyWith(
+      lastSyncedLabel: 'Synced just now',
+      emergencyContactCount: offlineContacts,
+      announcementCount: _announcements.length,
+      incidentInstructionCount: instructionCount,
+      communityName: _activeCommunity.name,
+      estimatedSizeKb: estimatedKb,
+    );
+    notifyListeners();
+  }
+
+  void toggleSimulatedOfflineMode() {
+    _offlineCache = _offlineCache.copyWith(
+      isOfflineModeSimulated: !_offlineCache.isOfflineModeSimulated,
+    );
+    notifyListeners();
+  }
+
+  void clearOfflineCache() {
+    _offlineCache = _offlineCache.copyWith(
+      lastSyncedLabel: 'Cache cleared',
+      emergencyContactCount: 0,
+      announcementCount: 0,
+      incidentInstructionCount: 0,
+      estimatedSizeKb: 0,
+    );
     notifyListeners();
   }
 }

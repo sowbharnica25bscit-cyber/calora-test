@@ -5,7 +5,11 @@ import '../../domain/models/community.dart';
 import '../../domain/models/contact_group.dart';
 import '../../domain/models/emergency_contact.dart';
 import '../../domain/models/location_share.dart';
+import '../../domain/models/map_location.dart';
 import '../../domain/models/member_profile.dart';
+import '../../domain/models/message_item.dart';
+import '../../domain/models/moderation_record.dart';
+import '../../domain/models/offline_cache_snapshot.dart';
 import '../../domain/models/push_notification_item.dart';
 
 /// Offline-first initial dataset for Callora community coordination.
@@ -409,5 +413,175 @@ abstract final class CalloraSeedData {
     expiresInLabel: 'Active for 4h',
     emergencyOverrideEnabled: true,
     activeWatchersCount: 3,
+  );
+
+  // Phase 16: Community messaging seed threads & messages
+  static const List<MessageThread> messageThreads = [
+    MessageThread(
+      id: 'thr-001',
+      title: 'Sector 4 Coordination Group',
+      type: MessageChannelType.group,
+      participantNames: ['Aarav Menon', 'Elena Vance', 'Marcus Chen', 'Priya Nair'],
+    ),
+    MessageThread(
+      id: 'thr-002',
+      title: 'Elena Vance (Admin)',
+      type: MessageChannelType.privateDirect,
+      participantNames: ['Aarav Menon', 'Elena Vance'],
+    ),
+    MessageThread(
+      id: 'thr-003',
+      title: 'First-Aid & AED Volunteers',
+      type: MessageChannelType.group,
+      participantNames: ['Aarav Menon', 'Marcus Chen', 'Elena Vance'],
+    ),
+  ];
+
+  static const List<ChatMessage> messages = [
+    ChatMessage(
+      id: 'msg-001',
+      threadId: 'thr-001',
+      senderName: 'Marcus Chen',
+      text: 'East lane at Gate B is blocked. Keep emergency access clear via Cedar Walk.',
+      timestampLabel: '10:12 AM',
+      isRead: true,
+      imageCaption: 'Gate B Obstruction Photo',
+    ),
+    ChatMessage(
+      id: 'msg-002',
+      threadId: 'thr-001',
+      senderName: 'Aarav Menon',
+      text: 'Acknowledged. Posting a pinned route update for Maple Court residents.',
+      timestampLabel: '10:14 AM',
+      isRead: true,
+      isFromCurrentUser: true,
+    ),
+    ChatMessage(
+      id: 'msg-003',
+      threadId: 'thr-002',
+      senderName: 'Elena Vance',
+      text: 'Please verify the spare radio batteries in Lobby Locker 2 before 18:00.',
+      timestampLabel: '09:45 AM',
+      isRead: true,
+    ),
+    ChatMessage(
+      id: 'msg-004',
+      threadId: 'thr-003',
+      senderName: 'Marcus Chen',
+      text: 'Station 7 AED refresher drill starts Saturday at 10:00 AM sharp.',
+      timestampLabel: 'Yesterday',
+      isRead: false,
+    ),
+  ];
+
+  // Phase 17: Community boundary & map pins
+  static const CommunityBoundary defaultBoundary = CommunityBoundary(
+    communityName: 'Oakridge Mutual Aid',
+    sectorCode: 'SECTOR-4',
+    radiusLabel: '1.2 km coverage zone',
+    northLandmark: 'North Gate • Oakridge Blvd',
+    southLandmark: 'South Creek • Cedar Walk',
+  );
+
+  static const List<MapLocationPin> mapPins = [
+    MapLocationPin(
+      id: 'pin-001',
+      title: 'Oakridge Courtyard Assembly',
+      type: MapLocationType.meetingPoint,
+      description: 'Primary headcount and radio check-in point for Blocks A–C.',
+      x: 0.48,
+      y: 0.34,
+      zoneLabel: 'Central Courtyard',
+      capacityLabel: '120 people',
+    ),
+    MapLocationPin(
+      id: 'pin-002',
+      title: 'Clubhouse Storm Shelter',
+      type: MapLocationType.shelter,
+      description: 'Backup generator, drinking water drums, and charging hub.',
+      x: 0.25,
+      y: 0.52,
+      zoneLabel: 'West Wing • Room 2',
+      capacityLabel: '80 people',
+    ),
+    MapLocationPin(
+      id: 'pin-003',
+      title: 'St. Jude Clinic Triage Zone',
+      type: MapLocationType.safeLocation,
+      description: '24/7 verified medical safe location with ambulance bay.',
+      x: 0.72,
+      y: 0.28,
+      zoneLabel: 'North-East Corner',
+      capacityLabel: 'Open 24h',
+    ),
+    MapLocationPin(
+      id: 'pin-004',
+      title: 'Fallen Tree — Gate B',
+      type: MapLocationType.incident,
+      description: 'Roadway obstructed. Emergency vehicles reroute via Cedar Walk.',
+      x: 0.68,
+      y: 0.69,
+      zoneLabel: 'Maple Court East',
+      capacityLabel: 'Urgent',
+    ),
+  ];
+
+  // Phase 19: Admin & moderator seed data
+  static const List<CommunityInvitation> invitations = [
+    CommunityInvitation(
+      id: 'inv-001',
+      code: 'OAK-402',
+      label: 'Primary Sector 4 Resident Link',
+      usesLabel: '42 / 100 used',
+      isActive: true,
+    ),
+    CommunityInvitation(
+      id: 'inv-002',
+      code: 'VOL-910',
+      label: 'First-Aid Volunteer Onboarding',
+      usesLabel: '6 / 20 used',
+      isActive: true,
+    ),
+  ];
+
+  static const List<ModerationWarning> warnings = [
+    ModerationWarning(
+      id: 'warn-001',
+      targetMemberName: 'David Okafor',
+      reason: 'Posted unverified outage rumor in group chat.',
+      issuedByName: 'Elena Vance',
+      timestampLabel: '2 days ago',
+    ),
+  ];
+
+  static const List<SafetyReport> reports = [
+    SafetyReport(
+      id: 'rep-001',
+      subject: 'Unverified road-closure claim',
+      reportedByName: 'Priya Nair',
+      details: 'Message in Sector 4 Group claimed North Gate is locked permanently.',
+      timestampLabel: '1h ago',
+      status: ReportStatus.open,
+    ),
+    SafetyReport(
+      id: 'rep-002',
+      subject: 'Dim stairwell lighting in Block C',
+      reportedByName: 'Aarav Menon',
+      details: 'Second-floor emergency light flickers during test checks.',
+      timestampLabel: 'Yesterday',
+      status: ReportStatus.reviewing,
+    ),
+  ];
+
+  // Phase 20: Offline cache snapshot
+  static const OfflineCacheSnapshot defaultOfflineSnapshot =
+      OfflineCacheSnapshot(
+    lastSyncedLabel: 'Just now (local snapshot)',
+    emergencyContactCount: 5,
+    announcementCount: 3,
+    incidentInstructionCount: 3,
+    communityName: 'Oakridge Mutual Aid',
+    estimatedSizeKb: 248,
+    isOfflineModeSimulated: false,
   );
 }

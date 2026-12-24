@@ -1,9 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_session_controller.dart';
+import '../../features/admin/presentation/admin_tools_screen.dart';
 import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/community/presentation/community_onboarding_screen.dart';
+import '../../features/map/presentation/map_screen.dart';
+import '../../features/messaging/presentation/messaging_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/offline/presentation/offline_cache_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
@@ -87,6 +91,10 @@ class AppRouter {
       AppRoutes.profile => ProfileScreen(controller: controller),
       AppRoutes.settings => SettingsScreen(controller: controller),
       AppRoutes.notifications => NotificationsScreen(controller: controller),
+      AppRoutes.messages => MessagingScreen(controller: controller),
+      AppRoutes.map => MapScreen(controller: controller),
+      AppRoutes.admin => AdminToolsScreen(controller: controller),
+      AppRoutes.offline => OfflineCacheScreen(controller: controller),
       _ => SplashScreen(controller: controller),
     };
   }

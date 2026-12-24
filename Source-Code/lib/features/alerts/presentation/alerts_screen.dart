@@ -7,6 +7,7 @@ import '../../../core/theme/callora_theme.dart';
 import '../../../domain/enums/user_role.dart';
 import '../../../domain/models/alert_item.dart';
 import '../../../domain/models/location_share.dart';
+import '../../../domain/models/member_profile.dart';
 import '../../../shared/widgets/callora_buttons.dart';
 import '../../../shared/widgets/callora_cards.dart';
 import '../../../shared/widgets/callora_inputs.dart';
@@ -176,9 +177,76 @@ class _AlertsScreenState extends State<AlertsScreen> {
       return a.severity == _severityFilter;
     }).toList();
 
+    final safeCount = widget.controller.members
+        .where((m) => m.safetyStatus == SafetyCheckStatus.safe)
+        .length;
+    final assistCount = widget.controller.members
+        .where((m) => m.safetyStatus == SafetyCheckStatus.needAssistance)
+        .length;
+    final unavailCount = widget.controller.members
+        .where((m) => m.safetyStatus == SafetyCheckStatus.unavailable)
+        .length;
+    final userSafety = widget.controller.currentUser.safetyStatus;
+
     return ListView(
       padding: CalloraSpacing.screenPadding,
       children: [
+        CalloraCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Live Safety Check-In',
+                      style: context.textTheme.titleMedium,
+                    ),
+                  ),
+                  Text(
+                    widget.controller.currentUser.lastSafetyCheckLabel,
+                    style: context.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+              const SizedBox(height: CalloraSpacing.xs),
+              Wrap(
+                spacing: CalloraSpacing.xs,
+                runSpacing: CalloraSpacing.xs,
+                children: SafetyCheckStatus.values.map((status) {
+                  return CalloraFilterChip(
+                    label: status.label,
+                    selected: userSafety == status,
+                    onSelected: () =>
+                        widget.controller.updateSafetyStatus(status),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: CalloraSpacing.xs),
+              Wrap(
+                spacing: CalloraSpacing.xs,
+                runSpacing: CalloraSpacing.xxs,
+                children: [
+                  CalloraToneChip(
+                    label: '$safeCount Safe',
+                    tone: CalloraTone.success,
+                  ),
+                  CalloraToneChip(
+                    label: '$assistCount Need Assistance',
+                    tone: assistCount > 0
+                        ? CalloraTone.emergency
+                        : CalloraTone.info,
+                  ),
+                  CalloraToneChip(
+                    label: '$unavailCount Unavailable',
+                    tone: CalloraTone.warning,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: CalloraSpacing.md),
         CalloraCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -145,6 +145,24 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: CalloraSpacing.sm),
                     CalloraButton(
+                      label: 'Offline & Local Storage',
+                      icon: Icons.offline_pin_outlined,
+                      variant: CalloraButtonVariant.outlined,
+                      expanded: true,
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed(AppRoutes.offline),
+                    ),
+                    const SizedBox(height: CalloraSpacing.sm),
+                    CalloraButton(
+                      label: 'Admin & Moderator Tools',
+                      icon: Icons.admin_panel_settings_outlined,
+                      variant: CalloraButtonVariant.outlined,
+                      expanded: true,
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed(AppRoutes.admin),
+                    ),
+                    const SizedBox(height: CalloraSpacing.sm),
+                    CalloraButton(
                       label: 'Replay Onboarding Walkthrough',
                       icon: Icons.play_circle_outline_rounded,
                       variant: CalloraButtonVariant.tonal,

@@ -8,7 +8,10 @@ import 'package:callora/domain/enums/user_role.dart';
 import 'package:callora/domain/models/alert_item.dart';
 import 'package:callora/domain/models/announcement.dart';
 import 'package:callora/domain/models/contact_group.dart';
+import 'package:callora/domain/models/map_location.dart';
 import 'package:callora/domain/models/member_profile.dart';
+import 'package:callora/domain/models/message_item.dart';
+import 'package:callora/domain/models/moderation_record.dart';
 import 'package:callora/domain/models/push_notification_item.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -531,6 +534,10 @@ void main() {
       expect(find.text('Send Emergency SOS'), findsOneWidget);
       expect(find.text('Quick Actions'), findsOneWidget);
 
+      // Let join confirmation SnackBar dismiss before interacting with Dashboard chips.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
       // Toggle member status right on Dashboard
       await tester.scrollUntilVisible(
         find.text('On Duty'),
@@ -719,6 +726,133 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Push Notifications'), findsOneWidget);
       expect(find.text('Push Channel Preferences'), findsOneWidget);
+    });
+  });
+
+  group('Phases 16-20: Messaging, Map, Safety Status, Admin & Offline', () {
+    test('supports messaging, moderation, map pins, safety-check escalation, admin tools, and offline cache', () {
+      final controller = AppSessionController(
+        initialAuthenticated: true,
+        initialOnboardingComplete: true,
+        splashResolveDelay: Duration.zero,
+        authOperationDelay: Duration.zero,
+      );
+
+      // Phase 16: send message with image caption and moderate
+      final threadId = controller.messageThreads.first.id;
+      final beforeMsgs = controller.messagesForThread(threadId).length;
+      controller.sendMessage(
+        threadId: threadId,
+        text: 'North gate lighting is restored.',
+        imageCaption: 'North Gate Photo',
+      );
+      final sent = controller.messagesForThread(threadId).last;
+      expect(controller.messagesForThread(threadId).length, beforeMsgs + 1);
+      expect(sent.hasImage, isTrue);
+      controller.moderateMessage(sent.id, MessageModerationStatus.flagged);
+      expect(
+        controller.messagesForThread(threadId).last.moderationStatus,
+        MessageModerationStatus.flagged,
+      );
+
+      // Phase 17: add map pin
+      final beforePins = controller.mapPins.length;
+      controller.addMapPin(
+        title: 'Gate C Muster Zone',
+        type: MapLocationType.meetingPoint,
+        description: 'East block headcount location.',
+        zoneLabel: 'Maple Court East',
+      );
+      expect(controller.mapPins.length, beforePins + 1);
+
+      // Phase 18: safety check-in escalates alert when marked Need Assistance
+      final beforeAlerts = controller.alerts.length;
+      controller.updateSafetyStatus(SafetyCheckStatus.needAssistance);
+      expect(controller.currentUser.safetyStatus, SafetyCheckStatus.needAssistance);
+      expect(controller.alerts.length, beforeAlerts + 1);
+      controller.updateSafetyStatus(SafetyCheckStatus.safe);
+      expect(controller.currentUser.safetyStatus, SafetyCheckStatus.safe);
+
+      // Phase 19: admin & moderator tools
+      controller.switchRole(UserRole.communityAdmin);
+      final beforeInvites = controller.invitations.length;
+      controller.createInvitation(label: 'Block D', code: 'BLK-444');
+      expect(controller.invitations.length, beforeInvites + 1);
+
+      final beforeWarnings = controller.warnings.length;
+      controller.issueWarning(targetMemberName: 'David Okafor', reason: 'Off-topic alert');
+      expect(controller.warnings.length, beforeWarnings + 1);
+
+      final reportId = controller.reports.first.id;
+      controller.advanceReportStatus(reportId);
+      expect(
+        controller.reports.firstWhere((r) => r.id == reportId).status,
+        ReportStatus.reviewing,
+      );
+
+      controller.updateGovernanceSettings(
+        controller.governance.copyWith(residentsCanPostAnnouncements: true),
+      );
+      expect(controller.governance.residentsCanPostAnnouncements, isTrue);
+
+      // Phase 20: offline cache sync and clear
+      controller.syncOfflineCache();
+      expect(controller.offlineCache.estimatedSizeKb, greaterThan(0));
+      controller.toggleSimulatedOfflineMode();
+      expect(controller.offlineCache.isOfflineModeSimulated, isTrue);
+      controller.clearOfflineCache();
+      expect(controller.offlineCache.estimatedSizeKb, 0);
+    });
+
+    testWidgets('renders Messaging, Safety Map, Admin Tools, and Offline Cache screens', (tester) async {
+      final controller = AppSessionController(
+        initialAuthenticated: true,
+        initialOnboardingComplete: true,
+        splashResolveDelay: Duration.zero,
+        authOperationDelay: Duration.zero,
+      );
+
+      await tester.pumpWidget(
+        CalloraApp(
+          key: const ValueKey('messages'),
+          controller: controller,
+          initialRoute: AppRoutes.messages,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Community Messaging'), findsOneWidget);
+
+      await tester.pumpWidget(
+        CalloraApp(
+          key: const ValueKey('map'),
+          controller: controller,
+          initialRoute: AppRoutes.map,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Community Safety Map'), findsOneWidget);
+      expect(find.text('Oakridge Courtyard Assembly'), findsOneWidget);
+
+      await tester.pumpWidget(
+        CalloraApp(
+          key: const ValueKey('admin'),
+          controller: controller,
+          initialRoute: AppRoutes.admin,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Admin & Moderator Tools'), findsOneWidget);
+
+      await tester.pumpWidget(
+        CalloraApp(
+          key: const ValueKey('offline'),
+          controller: controller,
+          initialRoute: AppRoutes.offline,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Offline & Local Storage'), findsOneWidget);
+      expect(find.text('Sync & Refresh Offline Snapshot'), findsOneWidget);
     });
   });
 }
