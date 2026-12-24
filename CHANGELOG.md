@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [0eece34] - 2026-12-24 15:59:29 IST
+
+- **Progression**: `7191aa3` --> `dd3e321` --> `0eece34`
+- **Old Commit Hash**: `7191aa3` (changelog commit: `dd3e321`)
+- **New Commit Hash**: `0eece34`
+- **Timestamp (IST)**: `2026-12-24 15:59:29 IST`
+- **Commit Message**: `feat(callora): implement phases 16-20 messaging, map, safety status, admin tools, and offline cache`
+
+### Progression Summary
+Added Community Messaging (Phase 16) with private and group threads, image captions, read receipts, timestamps, safety policy banners, and message flagging/moderation.
+Added Community Safety Map (Phase 17) displaying the sector boundary polygon and interactive pins for meeting points, shelters, safe locations, and emergency incidents.
+Implemented Live Safety Status check-in (Phase 18) with Safe, Need Assistance (auto-escalates Critical SOS), and Unavailable controls, plus Admin & Moderator Tools (Phase 19) for members, invites, warnings, reports, and announcement permissions.
+Built Offline & Local Storage cache management (Phase 20) with simulated offline mode, sync, and clear actions; verified with zero analyzer issues and 19/19 passing tests.
+
+### Keylogger Report
+Checked latest keylog setup/keylogger/Windows/logs/2026-12-24__15-06-58.log (6.8 KB, last written 2026-12-24 15:58:29).
+It covers this session's prompt activity in VS Code requesting Phases 16-20 and resuming completion; unrelated earlier browser activity is omitted for privacy.
+All Dart models, controller workflows, UI screens, and widget tests for Phases 16-20 were authored and verified by the assistant using flutter analyze and flutter test.
+
+---
+
 ## [7191aa3] - 2026-12-24 15:28:34 IST
 
 - **Progression**: `2addb8f` --> `12f7194` --> `7191aa3`
