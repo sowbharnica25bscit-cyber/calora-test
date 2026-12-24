@@ -5,7 +5,11 @@ import 'package:callora/core/navigation/app_routes.dart';
 import 'package:callora/core/theme/callora_colors.dart';
 import 'package:callora/core/theme/callora_theme.dart';
 import 'package:callora/domain/enums/user_role.dart';
+import 'package:callora/domain/models/alert_item.dart';
+import 'package:callora/domain/models/announcement.dart';
+import 'package:callora/domain/models/contact_group.dart';
 import 'package:callora/domain/models/member_profile.dart';
+import 'package:callora/domain/models/push_notification_item.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -583,6 +587,138 @@ void main() {
       await tester.tap(find.text('Dark'));
       await tester.pumpAndSettle();
       expect(controller.themeMode, ThemeMode.dark);
+    });
+  });
+
+  group('Phases 11-15: Contacts, Groups, Announcements, Alerts & Push', () {
+    test(
+        'supports contact priority ordering, offline flag, member assignment, and admin groups',
+        () {
+      final controller = AppSessionController(
+        initialAuthenticated: true,
+        initialOnboardingComplete: true,
+        splashResolveDelay: Duration.zero,
+        authOperationDelay: Duration.zero,
+      );
+
+      // Phase 11: reorder priority, toggle offline cache, assign member
+      final secondId = controller.contacts[1].id;
+      controller.moveContactPriority(secondId, -1);
+      final moved = controller.contacts.firstWhere((c) => c.id == secondId);
+      expect(moved.priority, 1);
+
+      final beforeOffline = controller.offlineContactCount;
+      controller.toggleContactOfflineAvailability(secondId);
+      expect(controller.offlineContactCount, beforeOffline - 1);
+
+      controller.toggleMemberAssignmentForContact(secondId, 'mem-005');
+      expect(
+        controller.contacts
+            .firstWhere((c) => c.id == secondId)
+            .assignedMemberIds,
+        contains('mem-005'),
+      );
+
+      // Phase 12: non-admin cannot create group; admin can
+      final denied = controller.createContactGroup(
+        name: 'Denied Group',
+        type: ContactGroupType.volunteer,
+        description: 'Should fail for non-admin',
+      );
+      expect(denied, isNull);
+
+      controller.switchRole(UserRole.communityAdmin);
+      final created = controller.createContactGroup(
+        name: 'Block B Volunteers',
+        type: ContactGroupType.volunteer,
+        description: 'Emergency support team for Block B.',
+        memberIds: ['mem-001', 'mem-002'],
+        contactIds: ['ec-001'],
+      );
+      expect(created, isNotNull);
+      expect(created!.type, ContactGroupType.volunteer);
+    });
+
+    test(
+        'supports announcement media/scheduling/read state, alert confirmation, and push notifications',
+        () {
+      final controller = AppSessionController(
+        initialAuthenticated: true,
+        initialOnboardingComplete: true,
+        splashResolveDelay: Duration.zero,
+        authOperationDelay: Duration.zero,
+      );
+
+      // Phase 13: create scheduled announcement with media and track read state
+      final initialUnreadNotices = controller.unreadAnnouncementCount;
+      expect(initialUnreadNotices, greaterThan(0));
+      controller.createAnnouncement(
+        title: 'Generator Fuel Delivery',
+        body: 'Tanker arriving at north service road.',
+        category: AnnouncementCategory.maintenance,
+        imageCaption: 'North Service Road Map',
+        scheduledForLabel: 'Friday, 09:00',
+      );
+      expect(controller.announcements.first.isScheduled, isTrue);
+      expect(controller.announcements.first.hasMedia, isTrue);
+      controller.markAllAnnouncementsRead();
+      expect(controller.unreadAnnouncementCount, 0);
+
+      // Phase 14: alert with instructions, affected member & confirmation
+      controller.broadcastAlert(
+        title: 'Elevator stall in Block C',
+        description: 'Technician en route.',
+        severity: AlertSeverity.urgent,
+        zoneLabel: 'Maple Court • Block C',
+        instructions: 'Use stairwell B and keep corridor clear.',
+        affectedMemberName: 'Unit 4B Household',
+      );
+      final alert = controller.alerts.first;
+      expect(alert.instructions, contains('stairwell B'));
+      expect(alert.affectedMemberName, 'Unit 4B Household');
+      expect(alert.confirmedByNames, contains(controller.currentUser.fullName));
+
+      // Phase 15: push notifications respect channel preferences
+      final beforeNotifs = controller.notifications.length;
+      controller.sendSimulatedNotification(NotificationCategory.groupMessage);
+      expect(controller.notifications.length, beforeNotifs + 1);
+
+      controller.updateNotificationPreferences(
+        controller.notificationPreferences.copyWith(groupMessages: false),
+      );
+      controller.sendSimulatedNotification(NotificationCategory.groupMessage);
+      expect(controller.notifications.length, beforeNotifs + 1);
+
+      controller.markAllNotificationsRead();
+      expect(controller.unreadNotificationCount, 0);
+    });
+
+    testWidgets(
+        'renders Contacts/Groups, Notifications center, and Alert confirmation UI',
+        (tester) async {
+      final controller = AppSessionController(
+        initialAuthenticated: true,
+        initialOnboardingComplete: true,
+        splashResolveDelay: Duration.zero,
+        authOperationDelay: Duration.zero,
+      );
+
+      await tester.pumpWidget(
+        CalloraApp(controller: controller, initialRoute: AppRoutes.contacts),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Directory'), findsOneWidget);
+      expect(find.text('Contact Groups'), findsOneWidget);
+      expect(find.text('SMS'), findsWidgets);
+
+      await tester.tap(find.text('Contact Groups'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sector 4 Neighbourhood Watch'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Push notifications'));
+      await tester.pumpAndSettle();
+      expect(find.text('Push Notifications'), findsOneWidget);
+      expect(find.text('Push Channel Preferences'), findsOneWidget);
     });
   });
 }

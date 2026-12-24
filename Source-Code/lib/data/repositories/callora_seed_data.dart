@@ -2,9 +2,11 @@ import '../../domain/enums/user_role.dart';
 import '../../domain/models/alert_item.dart';
 import '../../domain/models/announcement.dart';
 import '../../domain/models/community.dart';
+import '../../domain/models/contact_group.dart';
 import '../../domain/models/emergency_contact.dart';
 import '../../domain/models/location_share.dart';
 import '../../domain/models/member_profile.dart';
+import '../../domain/models/push_notification_item.dart';
 
 /// Offline-first initial dataset for Callora community coordination.
 abstract final class CalloraSeedData {
@@ -149,6 +151,10 @@ abstract final class CalloraSeedData {
       isPrimary: true,
       isVerified: true,
       responseWindowLabel: 'Immediate 24/7',
+      priority: 1,
+      assignedMemberIds: ['mem-002', 'mem-003'],
+      isAvailableOffline: true,
+      smsTemplate: 'EMERGENCY: Assistance needed at Sector 4 Oakridge Hub.',
       notes: 'Primary municipal emergency line',
     ),
     EmergencyContact(
@@ -160,6 +166,10 @@ abstract final class CalloraSeedData {
       isPrimary: true,
       isVerified: true,
       responseWindowLabel: 'Avg 6 min dispatch',
+      priority: 2,
+      assignedMemberIds: ['mem-003', 'mem-004'],
+      isAvailableOffline: true,
+      smsTemplate: 'MEDICAL TRIAGE: Requesting Sector 4 north gate entry.',
       notes: 'Ask for Sector 4 north gate entry',
     ),
     EmergencyContact(
@@ -171,6 +181,10 @@ abstract final class CalloraSeedData {
       isPrimary: true,
       isVerified: true,
       responseWindowLabel: 'Under 3 min local',
+      priority: 3,
+      assignedMemberIds: ['mem-001', 'mem-002'],
+      isAvailableOffline: true,
+      smsTemplate: 'WATCH CHECK: Requesting quick patrol near Maple Court.',
       notes: 'Staffed 19:00–07:00 daily',
     ),
     EmergencyContact(
@@ -182,6 +196,10 @@ abstract final class CalloraSeedData {
       isPrimary: true,
       isVerified: true,
       responseWindowLabel: 'Personal ICE',
+      priority: 4,
+      assignedMemberIds: ['mem-001'],
+      isAvailableOffline: true,
+      smsTemplate: 'I am checking in via Callora. Will update shortly.',
       notes: 'Auto-notified on Critical SOS',
     ),
     EmergencyContact(
@@ -193,7 +211,46 @@ abstract final class CalloraSeedData {
       isPrimary: false,
       isVerified: true,
       responseWindowLabel: '24/7 Utility Crew',
+      priority: 5,
+      assignedMemberIds: ['mem-002'],
+      isAvailableOffline: true,
+      smsTemplate: 'UTILITY HAZARD: Reporting outage near pole #OAK-19.',
       notes: 'Provide transformer pole #OAK-19',
+    ),
+  ];
+
+  static const List<ContactGroup> contactGroups = [
+    ContactGroup(
+      id: 'grp-001',
+      name: 'Sector 4 Neighbourhood Watch',
+      type: ContactGroupType.neighbourhood,
+      description: 'Primary block coordination tree covering Oakridge & Maple Lane.',
+      memberIds: ['mem-001', 'mem-002', 'mem-004'],
+      contactIds: ['ec-001', 'ec-003'],
+    ),
+    ContactGroup(
+      id: 'grp-002',
+      name: 'Menon Household ICE',
+      type: ContactGroupType.family,
+      description: 'Personal family members notified immediately on SOS.',
+      memberIds: ['mem-001'],
+      contactIds: ['ec-004'],
+    ),
+    ContactGroup(
+      id: 'grp-003',
+      name: 'Maple Court Building A-C',
+      type: ContactGroupType.building,
+      description: 'Residents and utility contacts for Maple Court buildings.',
+      memberIds: ['mem-001', 'mem-004', 'mem-005'],
+      contactIds: ['ec-005'],
+    ),
+    ContactGroup(
+      id: 'grp-004',
+      name: 'First-Aid & AED Volunteers',
+      type: ContactGroupType.volunteer,
+      description: 'Certified local responders ready for medical wellness checks.',
+      memberIds: ['mem-002', 'mem-003'],
+      contactIds: ['ec-002'],
     ),
   ];
 
@@ -211,6 +268,10 @@ abstract final class CalloraSeedData {
       createdAtLabel: '8m ago',
       responderCount: 3,
       includesExactBeacon: true,
+      instructions:
+          'Avoid parking near Gate B. Use Cedar Walk pedestrian exit until crew clears the lane.',
+      affectedMemberName: 'Maple Court East Residents',
+      confirmedByNames: ['Elena Vance', 'Marcus Chen'],
     ),
     AlertItem(
       id: 'al-002',
@@ -225,6 +286,10 @@ abstract final class CalloraSeedData {
       createdAtLabel: '42m ago',
       responderCount: 2,
       includesExactBeacon: false,
+      instructions:
+          'Save unsaved computer work before 18:00. Report any corridor lighting failure to Watch Desk.',
+      affectedMemberName: 'Blocks A–C Households',
+      confirmedByNames: ['Elena Vance'],
     ),
     AlertItem(
       id: 'al-003',
@@ -239,6 +304,10 @@ abstract final class CalloraSeedData {
       createdAtLabel: '3h ago',
       responderCount: 4,
       includesExactBeacon: true,
+      instructions:
+          'All clear. Continue routine evening check-in if grid flickers again.',
+      affectedMemberName: 'Priya Nair',
+      confirmedByNames: ['Aarav Menon', 'Priya Nair', 'Marcus Chen'],
     ),
   ];
 
@@ -253,6 +322,8 @@ abstract final class CalloraSeedData {
       authorRole: UserRole.communityAdmin,
       publishedLabel: 'Today, 09:30',
       isPinned: true,
+      imageCaption: 'North Gate EMS Lockbox Reference Map',
+      isRead: false,
     ),
     Announcement(
       id: 'an-002',
@@ -264,6 +335,8 @@ abstract final class CalloraSeedData {
       authorRole: UserRole.blockCoordinator,
       publishedLabel: 'Yesterday',
       isPinned: false,
+      scheduledForLabel: 'Tomorrow, 10:00',
+      isRead: true,
     ),
     Announcement(
       id: 'an-003',
@@ -275,6 +348,57 @@ abstract final class CalloraSeedData {
       authorRole: UserRole.emergencyResponder,
       publishedLabel: '2 days ago',
       isPinned: false,
+      imageCaption: 'Courtyard AED Drill Assembly Point',
+      scheduledForLabel: 'Sat, 10:00 AM',
+      isRead: false,
+    ),
+  ];
+
+  static const List<PushNotificationItem> notifications = [
+    PushNotificationItem(
+      id: 'nt-001',
+      title: 'Urgent Alert: Fallen tree at Gate B',
+      body: 'Marcus Chen reported an obstruction blocking Maple Court East access.',
+      category: NotificationCategory.emergencyAlert,
+      timestampLabel: '8m ago',
+      isRead: false,
+      targetRoute: '/alerts',
+    ),
+    PushNotificationItem(
+      id: 'nt-002',
+      title: 'New Announcement: North Gate Keypad Protocol',
+      body: 'Elena Vance pinned an updated EMS access notice.',
+      category: NotificationCategory.announcement,
+      timestampLabel: '1h ago',
+      isRead: false,
+      targetRoute: '/community',
+    ),
+    PushNotificationItem(
+      id: 'nt-003',
+      title: 'Group Message: First-Aid Volunteers',
+      body: 'Radio check on Channel 3 completed by Station 7 liaison.',
+      category: NotificationCategory.groupMessage,
+      timestampLabel: '2h ago',
+      isRead: false,
+      targetRoute: '/contacts',
+    ),
+    PushNotificationItem(
+      id: 'nt-004',
+      title: 'Community Invitation: Cedar Creek Safety Network',
+      body: 'Invite code CED-118 shared by Sector 2 coordinator.',
+      category: NotificationCategory.invitation,
+      timestampLabel: 'Yesterday',
+      isRead: true,
+      targetRoute: '/community-onboarding',
+    ),
+    PushNotificationItem(
+      id: 'nt-005',
+      title: 'Account Activity: New Sign-In Verified',
+      body: 'Your Callora session was verified for Oakridge Mutual Aid.',
+      category: NotificationCategory.accountActivity,
+      timestampLabel: 'Yesterday',
+      isRead: true,
+      targetRoute: '/profile',
     ),
   ];
 

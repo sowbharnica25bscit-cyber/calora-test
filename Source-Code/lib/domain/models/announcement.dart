@@ -18,7 +18,8 @@ extension AnnouncementCategoryX on AnnouncementCategory {
   }
 }
 
-/// Community announcement or coordinator notice.
+/// Community announcement or coordinator notice with media, scheduling,
+/// pinning, author metadata, and read tracking (Phase 13).
 class Announcement {
   const Announcement({
     required this.id,
@@ -29,6 +30,10 @@ class Announcement {
     required this.authorRole,
     required this.publishedLabel,
     required this.isPinned,
+    this.imageUrl = '',
+    this.imageCaption = '',
+    this.scheduledForLabel,
+    this.isRead = false,
   });
 
   final String id;
@@ -39,8 +44,22 @@ class Announcement {
   final UserRole authorRole;
   final String publishedLabel;
   final bool isPinned;
+  final String imageUrl;
+  final String imageCaption;
+  final String? scheduledForLabel;
+  final bool isRead;
 
-  Announcement copyWith({bool? isPinned}) {
+  bool get isScheduled =>
+      scheduledForLabel != null && scheduledForLabel!.trim().isNotEmpty;
+
+  bool get hasMedia =>
+      imageUrl.trim().isNotEmpty || imageCaption.trim().isNotEmpty;
+
+  Announcement copyWith({
+    bool? isPinned,
+    bool? isRead,
+    String? scheduledForLabel,
+  }) {
     return Announcement(
       id: id,
       title: title,
@@ -50,6 +69,10 @@ class Announcement {
       authorRole: authorRole,
       publishedLabel: publishedLabel,
       isPinned: isPinned ?? this.isPinned,
+      imageUrl: imageUrl,
+      imageCaption: imageCaption,
+      scheduledForLabel: scheduledForLabel ?? this.scheduledForLabel,
+      isRead: isRead ?? this.isRead,
     );
   }
 }

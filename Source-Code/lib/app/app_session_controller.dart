@@ -6,9 +6,11 @@ import '../domain/enums/user_role.dart';
 import '../domain/models/alert_item.dart';
 import '../domain/models/announcement.dart';
 import '../domain/models/community.dart';
+import '../domain/models/contact_group.dart';
 import '../domain/models/emergency_contact.dart';
 import '../domain/models/location_share.dart';
 import '../domain/models/member_profile.dart';
+import '../domain/models/push_notification_item.dart';
 
 /// Auth result returned by async sign-in and recovery workflows.
 class AuthOperationResult {
@@ -20,8 +22,8 @@ class AuthOperationResult {
 }
 
 /// Central offline-first state controller for Callora authentication, onboarding,
-/// community onboarding, member profile editing, theme/accessibility settings,
-/// and neighborhood coordination data.
+/// community onboarding, member profile editing, emergency contacts/groups,
+/// announcements, alerts, push notifications, and accessibility settings.
 class AppSessionController extends ChangeNotifier {
   AppSessionController({
     bool initialAuthenticated = false,
@@ -59,8 +61,13 @@ class AppSessionController extends ChangeNotifier {
   List<MemberProfile> _members = List.of(CalloraSeedData.members);
   List<EmergencyContact> _contacts =
       List.of(CalloraSeedData.emergencyContacts);
+  List<ContactGroup> _contactGroups = List.of(CalloraSeedData.contactGroups);
   List<AlertItem> _alerts = List.of(CalloraSeedData.alerts);
   List<Announcement> _announcements = List.of(CalloraSeedData.announcements);
+  List<PushNotificationItem> _notifications =
+      List.of(CalloraSeedData.notifications);
+  PushNotificationPreferences _notificationPreferences =
+      const PushNotificationPreferences();
   LocationShare _locationShare = CalloraSeedData.defaultLocationShare;
 
   bool get isAuthenticated => _isAuthenticated;
@@ -79,12 +86,26 @@ class AppSessionController extends ChangeNotifier {
   UserRole get currentRole => _currentUser.role;
   List<MemberProfile> get members => List.unmodifiable(_members);
   List<EmergencyContact> get contacts => List.unmodifiable(_contacts);
+  List<ContactGroup> get contactGroups => List.unmodifiable(_contactGroups);
   List<AlertItem> get alerts => List.unmodifiable(_alerts);
   List<Announcement> get announcements => List.unmodifiable(_announcements);
+  List<PushNotificationItem> get notifications =>
+      List.unmodifiable(_notifications);
+  PushNotificationPreferences get notificationPreferences =>
+      _notificationPreferences;
   LocationShare get locationShare => _locationShare;
 
   int get activeAlertCount =>
       _alerts.where((a) => a.status != AlertStatus.resolved).length;
+
+  int get unreadAnnouncementCount =>
+      _announcements.where((a) => !a.isRead).length;
+
+  int get unreadNotificationCount =>
+      _notifications.where((n) => !n.isRead).length;
+
+  int get offlineContactCount =>
+      _contacts.where((c) => c.isAvailableOffline).length;
 
   bool hasPermission(RolePermission permission) =>
       _currentUser.role.hasPermission(permission);
@@ -256,6 +277,12 @@ class AppSessionController extends ChangeNotifier {
     );
     _syncCurrentUserInMembers();
     _isAuthenticated = true;
+    _pushNotificationInternal(
+      title: 'Account Activity: Signed in via $_authProviderLabel',
+      body: 'Session activated for ${_currentUser.fullName}.',
+      category: NotificationCategory.accountActivity,
+      targetRoute: AppRoutes.profile,
+    );
     notifyListeners();
   }
 
@@ -313,8 +340,7 @@ class AppSessionController extends ChangeNotifier {
     final trimmed = rawInput.trim();
     if (trimmed.isEmpty) return '';
     final uri = Uri.tryParse(trimmed);
-    if (uri != null &&
-        (uri.hasScheme || trimmed.contains('/join/'))) {
+    if (uri != null && (uri.hasScheme || trimmed.contains('/join/'))) {
       final nonEmptySegments =
           uri.pathSegments.where((s) => s.trim().isNotEmpty).toList();
       if (nonEmptySegments.isNotEmpty) {
@@ -342,6 +368,12 @@ class AppSessionController extends ChangeNotifier {
         .toList();
     _locationShare = _locationShare.copyWith(zoneLabel: community.zoneLabel);
     _hasJoinedCommunity = true;
+    _pushNotificationInternal(
+      title: 'Invitation Accepted: ${community.name}',
+      body: 'Connected to ${community.zoneLabel} (${community.inviteCode}).',
+      category: NotificationCategory.invitation,
+      targetRoute: AppRoutes.dashboard,
+    );
     notifyListeners();
   }
 
@@ -446,6 +478,12 @@ class AppSessionController extends ChangeNotifier {
       photoPreset: photoPreset,
     );
     _syncCurrentUserInMembers();
+    _pushNotificationInternal(
+      title: 'Account Activity: Profile Updated',
+      body: 'Emergency details updated for ${_currentUser.fullName}.',
+      category: NotificationCategory.accountActivity,
+      targetRoute: AppRoutes.profile,
+    );
     notifyListeners();
   }
 
@@ -485,13 +523,20 @@ class AppSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Phase 11: Add emergency contact with priority, member assignment, and offline flag.
   void addEmergencyContact({
     required String name,
     required String roleOrService,
     required String phone,
     required ContactCategory category,
     bool isPrimary = false,
+    int? priority,
+    List<String> assignedMemberIds = const [],
+    bool isAvailableOffline = true,
+    String smsTemplate =
+        'CALLORA ALERT: Requesting urgent assistance in our neighborhood zone.',
   }) {
+    final nextPriority = priority ?? (_contacts.length + 1);
     final contact = EmergencyContact(
       id: 'ec-${DateTime.now().millisecondsSinceEpoch}',
       name: name.trim(),
@@ -501,8 +546,15 @@ class AppSessionController extends ChangeNotifier {
       isPrimary: isPrimary,
       isVerified: hasPermission(RolePermission.verifyContacts),
       responseWindowLabel: isPrimary ? 'Priority ICE' : 'Community Contact',
+      priority: nextPriority,
+      assignedMemberIds: assignedMemberIds.isEmpty
+          ? [_currentUser.id]
+          : assignedMemberIds,
+      isAvailableOffline: isAvailableOffline,
+      smsTemplate: smsTemplate.trim(),
     );
     _contacts = [contact, ..._contacts];
+    _normalizeContactPriorities();
     notifyListeners();
   }
 
@@ -513,25 +565,159 @@ class AppSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Phase 11: Reorder contact priority up (-1) or down (+1).
+  void moveContactPriority(String id, int delta) {
+    final sorted = [..._contacts]
+      ..sort((a, b) => a.priority.compareTo(b.priority));
+    final idx = sorted.indexWhere((c) => c.id == id);
+    if (idx < 0) return;
+    final targetIdx = (idx + delta).clamp(0, sorted.length - 1);
+    if (targetIdx == idx) return;
+
+    final moved = sorted.removeAt(idx);
+    sorted.insert(targetIdx, moved);
+    _contacts = [
+      for (var i = 0; i < sorted.length; i++)
+        sorted[i].copyWith(priority: i + 1),
+    ];
+    notifyListeners();
+  }
+
+  void _normalizeContactPriorities() {
+    final sorted = [..._contacts]
+      ..sort((a, b) => a.priority.compareTo(b.priority));
+    _contacts = [
+      for (var i = 0; i < sorted.length; i++)
+        sorted[i].copyWith(priority: i + 1),
+    ];
+  }
+
+  /// Phase 11: Toggle offline cache availability for an emergency contact.
+  void toggleContactOfflineAvailability(String id) {
+    _contacts = _contacts
+        .map(
+          (c) => c.id == id
+              ? c.copyWith(isAvailableOffline: !c.isAvailableOffline)
+              : c,
+        )
+        .toList();
+    notifyListeners();
+  }
+
+  /// Phase 11: Assign or unassign a member to coordinate a specific contact.
+  void toggleMemberAssignmentForContact(String contactId, String memberId) {
+    _contacts = _contacts.map((c) {
+      if (c.id != contactId) return c;
+      final assigned = [...c.assignedMemberIds];
+      if (assigned.contains(memberId)) {
+        assigned.remove(memberId);
+      } else {
+        assigned.add(memberId);
+      }
+      return c.copyWith(assignedMemberIds: assigned);
+    }).toList();
+    notifyListeners();
+  }
+
+  /// Phase 12: Create a contact group (admin only via manageMembers permission).
+  ContactGroup? createContactGroup({
+    required String name,
+    required ContactGroupType type,
+    required String description,
+    List<String> memberIds = const [],
+    List<String> contactIds = const [],
+  }) {
+    if (!hasPermission(RolePermission.manageMembers)) return null;
+    final group = ContactGroup(
+      id: 'grp-${DateTime.now().millisecondsSinceEpoch}',
+      name: name.trim(),
+      type: type,
+      description: description.trim(),
+      memberIds: List.of(memberIds),
+      contactIds: List.of(contactIds),
+    );
+    _contactGroups = [group, ..._contactGroups];
+    _pushNotificationInternal(
+      title: 'Group Created: ${group.name}',
+      body: '${group.type.label} group ready with ${memberIds.length} members.',
+      category: NotificationCategory.groupMessage,
+      targetRoute: AppRoutes.contacts,
+    );
+    notifyListeners();
+    return group;
+  }
+
+  void toggleMemberInGroup(String groupId, String memberId) {
+    if (!hasPermission(RolePermission.manageMembers)) return;
+    _contactGroups = _contactGroups.map((g) {
+      if (g.id != groupId) return g;
+      final next = [...g.memberIds];
+      if (next.contains(memberId)) {
+        next.remove(memberId);
+      } else {
+        next.add(memberId);
+      }
+      return g.copyWith(memberIds: next);
+    }).toList();
+    notifyListeners();
+  }
+
+  void toggleContactInGroup(String groupId, String contactId) {
+    if (!hasPermission(RolePermission.manageMembers)) return;
+    _contactGroups = _contactGroups.map((g) {
+      if (g.id != groupId) return g;
+      final next = [...g.contactIds];
+      if (next.contains(contactId)) {
+        next.remove(contactId);
+      } else {
+        next.add(contactId);
+      }
+      return g.copyWith(contactIds: next);
+    }).toList();
+    notifyListeners();
+  }
+
+  void deleteContactGroup(String groupId) {
+    if (!hasPermission(RolePermission.manageMembers)) return;
+    _contactGroups = _contactGroups.where((g) => g.id != groupId).toList();
+    notifyListeners();
+  }
+
+  /// Phase 14: Broadcast an emergency alert with severity, location, instructions,
+  /// affected member, and automatic push notification delivery.
   void broadcastAlert({
     required String title,
     required String description,
     required AlertSeverity severity,
+    String? zoneLabel,
+    String instructions =
+        'Stay clear of the affected area and confirm your safety status.',
+    String affectedMemberName = 'All Sector Residents',
     bool includeExactBeacon = false,
   }) {
+    final resolvedZone = (zoneLabel != null && zoneLabel.trim().isNotEmpty)
+        ? zoneLabel.trim()
+        : _locationShare.zoneLabel;
     final item = AlertItem(
       id: 'al-${DateTime.now().millisecondsSinceEpoch}',
       title: title.trim(),
       description: description.trim(),
       severity: severity,
       status: AlertStatus.active,
-      zoneLabel: _locationShare.zoneLabel,
+      zoneLabel: resolvedZone,
       authorName: _currentUser.fullName,
       authorRole: _currentUser.role,
       createdAtLabel: 'Just now',
       responderCount: 1,
       includesExactBeacon:
           includeExactBeacon || severity == AlertSeverity.critical,
+      instructions: instructions.trim().isEmpty
+          ? 'Await instructions from your Block Coordinator.'
+          : instructions.trim(),
+      affectedMemberName: affectedMemberName.trim().isEmpty
+          ? 'All Sector Residents'
+          : affectedMemberName.trim(),
+      confirmedByNames: [_currentUser.fullName],
     );
     if (severity == AlertSeverity.critical &&
         _locationShare.emergencyOverrideEnabled) {
@@ -541,6 +727,26 @@ class AppSessionController extends ChangeNotifier {
       );
     }
     _alerts = [item, ..._alerts];
+    _pushNotificationInternal(
+      title: '${severity.label}: ${item.title}',
+      body: '${item.zoneLabel} • Affected: ${item.affectedMemberName}',
+      category: NotificationCategory.emergencyAlert,
+      targetRoute: AppRoutes.alerts,
+    );
+    notifyListeners();
+  }
+
+  /// Phase 14: Allow any member to confirm receipt / safety for an alert.
+  void confirmAlertReceipt(String id) {
+    final name = _currentUser.fullName;
+    _alerts = _alerts.map((alert) {
+      if (alert.id != id) return alert;
+      if (alert.confirmedByNames.contains(name)) return alert;
+      return alert.copyWith(
+        confirmedByNames: [...alert.confirmedByNames, name],
+        responderCount: alert.responderCount + 1,
+      );
+    }).toList();
     notifyListeners();
   }
 
@@ -561,14 +767,19 @@ class AppSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Phase 13: Create an announcement with optional media, scheduling, and pinning.
   void createAnnouncement({
     required String title,
     required String body,
     required AnnouncementCategory category,
     bool pin = false,
+    String imageUrl = '',
+    String imageCaption = '',
+    String? scheduledForLabel,
   }) {
     if (!hasPermission(RolePermission.createAnnouncement)) return;
     final canPin = hasPermission(RolePermission.pinAnnouncement);
+    final schedule = scheduledForLabel?.trim();
     final item = Announcement(
       id: 'an-${DateTime.now().millisecondsSinceEpoch}',
       title: title.trim(),
@@ -576,10 +787,23 @@ class AppSessionController extends ChangeNotifier {
       category: category,
       authorName: _currentUser.fullName,
       authorRole: _currentUser.role,
-      publishedLabel: 'Just now',
+      publishedLabel: (schedule != null && schedule.isNotEmpty)
+          ? 'Scheduled'
+          : 'Just now',
       isPinned: pin && canPin,
+      imageUrl: imageUrl.trim(),
+      imageCaption: imageCaption.trim(),
+      scheduledForLabel:
+          (schedule != null && schedule.isNotEmpty) ? schedule : null,
+      isRead: true,
     );
     _announcements = [item, ..._announcements];
+    _pushNotificationInternal(
+      title: 'Announcement: ${item.title}',
+      body: '${item.authorName} posted in ${item.category.label}.',
+      category: NotificationCategory.announcement,
+      targetRoute: AppRoutes.community,
+    );
     notifyListeners();
   }
 
@@ -588,6 +812,95 @@ class AppSessionController extends ChangeNotifier {
     _announcements = _announcements
         .map((a) => a.id == id ? a.copyWith(isPinned: !a.isPinned) : a)
         .toList();
+    notifyListeners();
+  }
+
+  /// Phase 13: Mark a single announcement read/unread.
+  void toggleAnnouncementRead(String id) {
+    _announcements = _announcements
+        .map((a) => a.id == id ? a.copyWith(isRead: !a.isRead) : a)
+        .toList();
+    notifyListeners();
+  }
+
+  void markAllAnnouncementsRead() {
+    _announcements =
+        _announcements.map((a) => a.copyWith(isRead: true)).toList();
+    notifyListeners();
+  }
+
+  /// Phase 15: Push notification inbox & preference management.
+  void _pushNotificationInternal({
+    required String title,
+    required String body,
+    required NotificationCategory category,
+    required String targetRoute,
+  }) {
+    if (!_notificationPreferences.isEnabled(category)) return;
+    final item = PushNotificationItem(
+      id: 'nt-${DateTime.now().millisecondsSinceEpoch}-${_notifications.length}',
+      title: title,
+      body: body,
+      category: category,
+      timestampLabel: 'Just now',
+      isRead: false,
+      targetRoute: targetRoute,
+    );
+    _notifications = [item, ..._notifications];
+  }
+
+  void sendSimulatedNotification(NotificationCategory category) {
+    final (title, body, route) = switch (category) {
+      NotificationCategory.emergencyAlert => (
+          'Test Emergency Alert: Sector 4 Drill',
+          'Simulated critical push delivered with high-priority banner.',
+          AppRoutes.alerts,
+        ),
+      NotificationCategory.announcement => (
+          'New Bulletin: Community Water Reserve Check',
+          'Coordinator scheduled a supply check at Clubhouse Room 2.',
+          AppRoutes.community,
+        ),
+      NotificationCategory.groupMessage => (
+          'Group Message: Neighbourhood Watch',
+          'North gate patrol shift handover confirmed.',
+          AppRoutes.contacts,
+        ),
+      NotificationCategory.invitation => (
+          'Community Invitation: Harborview Hub',
+          'Use code HAR-705 to join Sector 7 updates.',
+          AppRoutes.communityOnboarding,
+        ),
+      NotificationCategory.accountActivity => (
+          'Account Activity: Security Check',
+          'Offline contact cache verified on this device.',
+          AppRoutes.profile,
+        ),
+    };
+    _pushNotificationInternal(
+      title: title,
+      body: body,
+      category: category,
+      targetRoute: route,
+    );
+    notifyListeners();
+  }
+
+  void markNotificationRead(String id) {
+    _notifications = _notifications
+        .map((n) => n.id == id ? n.copyWith(isRead: true) : n)
+        .toList();
+    notifyListeners();
+  }
+
+  void markAllNotificationsRead() {
+    _notifications =
+        _notifications.map((n) => n.copyWith(isRead: true)).toList();
+    notifyListeners();
+  }
+
+  void updateNotificationPreferences(PushNotificationPreferences prefs) {
+    _notificationPreferences = prefs;
     notifyListeners();
   }
 }

@@ -14,6 +14,7 @@ abstract final class AppRoutes {
   static const String alerts = '/alerts';
   static const String profile = '/profile';
   static const String settings = '/settings';
+  static const String notifications = '/notifications';
 
   static const Set<String> shellRoutes = {
     dashboard,
@@ -30,6 +31,7 @@ abstract final class AppRoutes {
     alerts,
     profile,
     settings,
+    notifications,
   };
 }
 

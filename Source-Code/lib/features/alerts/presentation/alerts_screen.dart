@@ -11,7 +11,8 @@ import '../../../shared/widgets/callora_buttons.dart';
 import '../../../shared/widgets/callora_cards.dart';
 import '../../../shared/widgets/callora_inputs.dart';
 
-/// Community alerts feed, alert broadcast composer, and live location-sharing controls.
+/// Phase 14: Emergency alerts workflow for sending urgent notifications with
+/// severity, location, instructions, affected member, and confirmation status.
 class AlertsScreen extends StatefulWidget {
   const AlertsScreen({super.key, required this.controller});
 
@@ -27,6 +28,14 @@ class _AlertsScreenState extends State<AlertsScreen> {
   void _openBroadcastSheet(BuildContext context) {
     final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
+    final locationCtrl = TextEditingController(
+      text: widget.controller.locationShare.zoneLabel,
+    );
+    final instructionsCtrl = TextEditingController(
+      text: 'Move clear of the area and tap Confirm Safe once checked in.',
+    );
+    final affectedCtrl = TextEditingController(text: 'All Sector Residents');
+
     final canBroadcastAll =
         widget.controller.hasPermission(RolePermission.broadcastCriticalAlert);
     var severity =
@@ -39,7 +48,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (sheetContext, setModalState) {
-            return Padding(
+            return SingleChildScrollView(
               padding: EdgeInsets.only(
                 left: CalloraSpacing.md,
                 right: CalloraSpacing.md,
@@ -53,7 +62,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 children: [
                   Text(
                     canBroadcastAll
-                        ? 'Broadcast Community Alert'
+                        ? 'Send Emergency Alert'
                         : 'Send Personal SOS Alert',
                     style: context.textTheme.titleLarge,
                   ),
@@ -65,13 +74,36 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   ),
                   const SizedBox(height: CalloraSpacing.sm),
                   CalloraTextField(
-                    label: 'Details & Access Instructions',
-                    hintText: 'Gate info, hazards, or responder notes',
-                    maxLines: 3,
+                    label: 'Details',
+                    hintText: 'Describe the situation briefly',
+                    maxLines: 2,
                     controller: descCtrl,
                   ),
                   const SizedBox(height: CalloraSpacing.sm),
-                  if (canBroadcastAll)
+                  CalloraTextField(
+                    label: 'Location / Zone',
+                    hintText: 'e.g. Maple Court • Gate B',
+                    prefixIcon: CalloraIcons.locationZone,
+                    controller: locationCtrl,
+                  ),
+                  const SizedBox(height: CalloraSpacing.sm),
+                  CalloraTextField(
+                    label: 'Action Instructions',
+                    hintText: 'Clear next steps for residents & responders',
+                    maxLines: 2,
+                    controller: instructionsCtrl,
+                  ),
+                  const SizedBox(height: CalloraSpacing.sm),
+                  CalloraTextField(
+                    label: 'Affected Member or Group',
+                    hintText: 'e.g. Priya Nair (Unit 2C) or Block A',
+                    prefixIcon: CalloraIcons.profile,
+                    controller: affectedCtrl,
+                  ),
+                  const SizedBox(height: CalloraSpacing.sm),
+                  if (canBroadcastAll) ...[
+                    Text('Severity', style: context.textTheme.titleSmall),
+                    const SizedBox(height: CalloraSpacing.xxs),
                     Wrap(
                       spacing: CalloraSpacing.xs,
                       children: AlertSeverity.values.map((s) {
@@ -82,6 +114,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                         );
                       }).toList(),
                     ),
+                  ],
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Attach exact GPS beacon'),
@@ -111,6 +144,9 @@ class _AlertsScreenState extends State<AlertsScreen> {
                         title: titleCtrl.text,
                         description: descCtrl.text,
                         severity: severity,
+                        zoneLabel: locationCtrl.text,
+                        instructions: instructionsCtrl.text,
+                        affectedMemberName: affectedCtrl.text,
                         includeExactBeacon: shareExactBeacon,
                       );
                       Navigator.of(sheetContext).pop();
@@ -133,6 +169,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
         widget.controller.hasPermission(RolePermission.resolveAlerts);
     final canViewBeacons =
         widget.controller.hasPermission(RolePermission.viewExactLocationBeacons);
+    final currentUserName = widget.controller.currentUser.fullName;
 
     final filteredAlerts = widget.controller.alerts.where((a) {
       if (_severityFilter == null) return true;
@@ -248,6 +285,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
             AlertSeverity.urgent => colors.warning,
             AlertSeverity.advisory => colors.info,
           };
+          final userConfirmed = alert.isConfirmedBy(currentUserName);
 
           return Padding(
             padding: const EdgeInsets.only(bottom: CalloraSpacing.sm),
@@ -278,6 +316,15 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   const SizedBox(height: 4),
                   Text(alert.description, style: context.textTheme.bodyMedium),
                   const SizedBox(height: CalloraSpacing.sm),
+                  CalloraStatusBanner(
+                    title: 'Instructions',
+                    subtitle: alert.instructions,
+                    icon: Icons.assignment_outlined,
+                    tone: alert.severity == AlertSeverity.critical
+                        ? CalloraTone.emergency
+                        : CalloraTone.warning,
+                  ),
+                  const SizedBox(height: CalloraSpacing.sm),
                   Wrap(
                     spacing: CalloraSpacing.xs,
                     runSpacing: CalloraSpacing.xs,
@@ -286,6 +333,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
                         label: alert.zoneLabel,
                         icon: CalloraIcons.locationZone,
                         tone: CalloraTone.info,
+                      ),
+                      CalloraToneChip(
+                        label: 'Affected: ${alert.affectedMemberName}',
+                        icon: CalloraIcons.profile,
+                        tone: CalloraTone.warning,
                       ),
                       if (alert.includesExactBeacon)
                         CalloraToneChip(
@@ -300,24 +352,55 @@ class _AlertsScreenState extends State<AlertsScreen> {
                               : CalloraTone.warning,
                         ),
                       CalloraToneChip(
-                        label: '${alert.responderCount} responders',
-                        tone: CalloraTone.primary,
+                        label:
+                            'Confirmed (${alert.confirmedByNames.length})',
+                        icon: CalloraIcons.checkCircle,
+                        tone: CalloraTone.success,
                       ),
                     ],
                   ),
-                  if (canResolve && alert.status != AlertStatus.resolved) ...[
-                    const SizedBox(height: CalloraSpacing.sm),
-                    CalloraButton(
-                      label: alert.status == AlertStatus.active
-                          ? 'Acknowledge Alert'
-                          : 'Mark Resolved',
-                      icon: CalloraIcons.checkCircle,
-                      variant: CalloraButtonVariant.tonal,
-                      expanded: true,
-                      onPressed: () =>
-                          widget.controller.advanceAlertStatus(alert.id),
+                  if (alert.confirmedByNames.isNotEmpty) ...[
+                    const SizedBox(height: CalloraSpacing.xs),
+                    Text(
+                      'Confirmed by: ${alert.confirmedByNames.join(', ')}',
+                      style: context.textTheme.bodySmall,
                     ),
                   ],
+                  const SizedBox(height: CalloraSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CalloraButton(
+                          label: userConfirmed
+                              ? 'Confirmed'
+                              : 'Confirm Receipt / Safe',
+                          icon: CalloraIcons.checkCircle,
+                          variant: userConfirmed
+                              ? CalloraButtonVariant.outlined
+                              : CalloraButtonVariant.primary,
+                          onPressed: userConfirmed
+                              ? null
+                              : () => widget.controller
+                                  .confirmAlertReceipt(alert.id),
+                        ),
+                      ),
+                      if (canResolve &&
+                          alert.status != AlertStatus.resolved) ...[
+                        const SizedBox(width: CalloraSpacing.xs),
+                        Expanded(
+                          child: CalloraButton(
+                            label: alert.status == AlertStatus.active
+                                ? 'Acknowledge'
+                                : 'Resolve',
+                            icon: Icons.task_alt_rounded,
+                            variant: CalloraButtonVariant.tonal,
+                            onPressed: () =>
+                                widget.controller.advanceAlertStatus(alert.id),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
             ),

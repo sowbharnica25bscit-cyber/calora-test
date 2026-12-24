@@ -32,7 +32,8 @@ extension AlertStatusX on AlertStatus {
   }
 }
 
-/// Represents a neighborhood alert or personal SOS escalation.
+/// Represents a neighborhood alert or personal SOS escalation with action
+/// instructions, affected member info, and confirmation tracking (Phase 14).
 class AlertItem {
   const AlertItem({
     required this.id,
@@ -46,6 +47,9 @@ class AlertItem {
     required this.createdAtLabel,
     required this.responderCount,
     required this.includesExactBeacon,
+    this.instructions = 'Stay clear of the affected zone and await coordinator check-in.',
+    this.affectedMemberName = 'All Sector Residents',
+    this.confirmedByNames = const [],
   });
 
   final String id;
@@ -59,11 +63,19 @@ class AlertItem {
   final String createdAtLabel;
   final int responderCount;
   final bool includesExactBeacon;
+  final String instructions;
+  final String affectedMemberName;
+  final List<String> confirmedByNames;
+
+  bool isConfirmedBy(String memberName) => confirmedByNames.contains(memberName);
 
   AlertItem copyWith({
     AlertStatus? status,
     int? responderCount,
     bool? includesExactBeacon,
+    String? instructions,
+    String? affectedMemberName,
+    List<String>? confirmedByNames,
   }) {
     return AlertItem(
       id: id,
@@ -77,6 +89,9 @@ class AlertItem {
       createdAtLabel: createdAtLabel,
       responderCount: responderCount ?? this.responderCount,
       includesExactBeacon: includesExactBeacon ?? this.includesExactBeacon,
+      instructions: instructions ?? this.instructions,
+      affectedMemberName: affectedMemberName ?? this.affectedMemberName,
+      confirmedByNames: confirmedByNames ?? this.confirmedByNames,
     );
   }
 }

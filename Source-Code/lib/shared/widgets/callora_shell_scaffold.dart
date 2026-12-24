@@ -95,6 +95,18 @@ class _CalloraShellScaffoldState extends State<CalloraShellScaffold> {
             ),
             actions: [
               IconButton(
+                tooltip: 'Push notifications',
+                icon: widget.controller.unreadNotificationCount > 0
+                    ? Badge.count(
+                        count: widget.controller.unreadNotificationCount,
+                        child: const Icon(Icons.notifications_outlined),
+                      )
+                    : const Icon(Icons.notifications_outlined),
+                onPressed: () {
+                  Navigator.of(context).pushNamed(AppRoutes.notifications);
+                },
+              ),
+              IconButton(
                 tooltip: 'Member profile',
                 icon: const Icon(CalloraIcons.profile),
                 onPressed: () {

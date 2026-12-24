@@ -136,6 +136,15 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: CalloraSpacing.sm),
                     CalloraButton(
+                      label: 'Manage Push Notifications',
+                      icon: Icons.notifications_outlined,
+                      variant: CalloraButtonVariant.tonal,
+                      expanded: true,
+                      onPressed: () => Navigator.of(context)
+                          .pushNamed(AppRoutes.notifications),
+                    ),
+                    const SizedBox(height: CalloraSpacing.sm),
+                    CalloraButton(
                       label: 'Replay Onboarding Walkthrough',
                       icon: Icons.play_circle_outline_rounded,
                       variant: CalloraButtonVariant.tonal,
