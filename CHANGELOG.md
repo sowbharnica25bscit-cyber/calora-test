@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [8030020] - 2026-12-26 10:01:31 IST
+
+- **Progression**: `0eece34` --> `2d5c10c` --> `8030020`
+- **Old Commit Hash**: `0eece34` (changelog commit: `2d5c10c`)
+- **New Commit Hash**: `8030020`
+- **Timestamp (IST)**: `2026-12-26 10:01:31 IST`
+- **Commit Message**: `feat(callora): add privacy, i18n/RTL, error handling/analytics, tests, and release prep`
+
+### Progression Summary
+Added Privacy & Permissions controls for phone, address, location, medical details, notification permissions, and family/community visibility (/privacy).
+Added Accessibility & Internationalization with English, Spanish, Arabic (RTL), and Tamil localization plus RTL layout mirroring in CalloraApp and SettingsScreen.
+Implemented centralized Error Handling & privacy-conscious Analytics with automatic email/phone redaction, crash reports, event logs (/diagnostics), and shared loading/empty/error state views.
+Added unit, widget, and end-to-end integration tests (26/26 passing, zero analyzer issues) and prepared Android/iOS release manifests, signing config template, and release guide.
+
+### Keylogger Report
+Checked latest keylog setup/keylogger/Windows/logs/2026-12-24__15-06-58.log (6.8 KB, last written 2026-12-24 15:58:29).
+No newer keylogger .log file was recorded for the 2026-12-26 session; all changes in this commit were generated and verified by the assistant.
+Verified with flutter analyze (0 issues) and flutter test (26/26 passing); Android release APK build is still running via Gradle.
+
+---
+
 ## [0eece34] - 2026-12-24 15:59:29 IST
 
 - **Progression**: `7191aa3` --> `dd3e321` --> `0eece34`
