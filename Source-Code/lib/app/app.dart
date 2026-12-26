@@ -7,7 +7,7 @@ import '../core/theme/callora_theme.dart';
 import 'app_session_controller.dart';
 
 /// Root Callora application configuring Material 3 themes, accessibility
-/// overrides, and navigation routing.
+/// overrides, localization/RTL directionality, and navigation routing.
 class CalloraApp extends StatefulWidget {
   const CalloraApp({
     super.key,
@@ -51,6 +51,7 @@ class _CalloraAppState extends State<CalloraApp> {
         return MaterialApp(
           title: 'Callora',
           debugShowCheckedModeBanner: false,
+          locale: _controller.language.locale,
           themeMode: _controller.themeMode,
           theme: CalloraTheme.build(
             brightness: Brightness.light,
@@ -67,14 +68,17 @@ class _CalloraAppState extends State<CalloraApp> {
           onGenerateRoute: _router.onGenerateRoute,
           builder: (context, child) {
             final media = MediaQuery.of(context);
-            return MediaQuery(
-              data: media.copyWith(
-                textScaler: CalloraAccessibility.effectiveTextScaler(
-                  context,
-                  largeTextMode: _controller.largeTextMode,
+            return Directionality(
+              textDirection: _controller.language.textDirection,
+              child: MediaQuery(
+                data: media.copyWith(
+                  textScaler: CalloraAccessibility.effectiveTextScaler(
+                    context,
+                    largeTextMode: _controller.largeTextMode,
+                  ),
                 ),
+                child: child ?? const SizedBox.shrink(),
               ),
-              child: child ?? const SizedBox.shrink(),
             );
           },
         );

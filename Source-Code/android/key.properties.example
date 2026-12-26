@@ -1,0 +1,5 @@
+# Copy to android/key.properties (never commit the real file or keystore).
+storePassword=CHANGE_ME
+keyPassword=CHANGE_ME
+keyAlias=callora-upload
+storeFile=/path/to/callora-upload-keystore.jks

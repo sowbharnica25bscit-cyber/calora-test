@@ -19,6 +19,8 @@ abstract final class AppRoutes {
   static const String map = '/map';
   static const String admin = '/admin';
   static const String offline = '/offline';
+  static const String privacy = '/privacy';
+  static const String diagnostics = '/diagnostics';
 
   static const Set<String> shellRoutes = {
     dashboard,
@@ -40,6 +42,8 @@ abstract final class AppRoutes {
     map,
     admin,
     offline,
+    privacy,
+    diagnostics,
   };
 }
 

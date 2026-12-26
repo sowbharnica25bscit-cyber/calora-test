@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/l10n/callora_localizations.dart';
 import '../core/navigation/app_routes.dart';
+import '../core/services/callora_error_and_analytics.dart';
 import '../data/repositories/callora_seed_data.dart';
 import '../domain/enums/user_role.dart';
 import '../domain/models/alert_item.dart';
@@ -34,6 +36,8 @@ class AppSessionController extends ChangeNotifier {
     bool initialOnboardingComplete = false,
     bool? initialCommunityJoined,
     ThemeMode initialThemeMode = ThemeMode.system,
+    CalloraLanguage initialLanguage = CalloraLanguage.english,
+    CalloraAnalyticsService? analyticsService,
     this.splashResolveDelay = const Duration(milliseconds: 1400),
     this.authOperationDelay = const Duration(milliseconds: 300),
     this.startupResolver,
@@ -41,12 +45,16 @@ class AppSessionController extends ChangeNotifier {
         _hasCompletedOnboarding = initialOnboardingComplete,
         _hasJoinedCommunity =
             initialCommunityJoined ?? initialOnboardingComplete,
-        _themeMode = initialThemeMode;
+        _themeMode = initialThemeMode,
+        _language = initialLanguage,
+        analytics = analyticsService ?? CalloraAnalyticsService();
 
+  final CalloraAnalyticsService analytics;
   bool _isAuthenticated;
   bool _hasCompletedOnboarding;
   bool _hasJoinedCommunity;
   ThemeMode _themeMode;
+  CalloraLanguage _language;
   final Duration splashResolveDelay;
   final Duration authOperationDelay;
   final Future<String> Function(AppSessionController controller)?
@@ -90,6 +98,8 @@ class AppSessionController extends ChangeNotifier {
   bool get hasJoinedCommunity => _hasJoinedCommunity;
   String get authProviderLabel => _authProviderLabel;
   ThemeMode get themeMode => _themeMode;
+  CalloraLanguage get language => _language;
+  CalloraStrings get strings => CalloraStrings.of(_language);
   bool get highContrast => _highContrast;
   bool get largeTouchTargets => _largeTouchTargets;
   bool get largeTextMode => _largeTextMode;
@@ -464,6 +474,18 @@ class AppSessionController extends ChangeNotifier {
   void setThemeMode(ThemeMode mode) {
     if (_themeMode == mode) return;
     _themeMode = mode;
+    analytics.logEvent('theme_changed', category: 'ui', summary: mode.name);
+    notifyListeners();
+  }
+
+  void setLanguage(CalloraLanguage lang) {
+    if (_language == lang) return;
+    _language = lang;
+    analytics.logEvent(
+      'language_changed',
+      category: 'i18n',
+      summary: '${lang.code} (${lang.isRtl ? "RTL" : "LTR"})',
+    );
     notifyListeners();
   }
 
@@ -528,7 +550,7 @@ class AppSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Phase 9: Update granular member profile privacy preferences.
+  /// Phase 9 & Privacy: Update granular member profile privacy preferences.
   void updatePrivacySettings(MemberPrivacySettings privacy) {
     _currentUser = _currentUser.copyWith(
       privacy: privacy,
@@ -537,7 +559,13 @@ class AppSessionController extends ChangeNotifier {
     _locationShare = _locationShare.copyWith(
       isActive: privacy.shareLiveLocation,
     );
+    _notificationPreferences = _notificationPreferences.copyWith(
+      emergencyAlerts: privacy.allowEmergencyNotifications,
+      groupMessages: privacy.allowGroupNotifications,
+      announcements: privacy.allowAnnouncementNotifications,
+    );
     _syncCurrentUserInMembers();
+    analytics.logEvent('privacy_updated', category: 'privacy');
     notifyListeners();
   }
 

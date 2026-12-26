@@ -1,15 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_session_controller.dart';
+import '../../../core/l10n/callora_localizations.dart';
 import '../../../core/navigation/app_routes.dart';
 import '../../../core/theme/callora_icons.dart';
 import '../../../core/theme/callora_spacing.dart';
 import '../../../core/theme/callora_theme.dart';
 import '../../../shared/widgets/callora_buttons.dart';
 import '../../../shared/widgets/callora_cards.dart';
+import '../../../shared/widgets/callora_inputs.dart';
 
-/// Settings screen managing Dark Mode, High-Contrast accessibility, touch target
-/// sizing, text scaling, reduced motion, onboarding replay, and sign-out.
+/// Settings screen managing Dark Mode, Language & RTL layout, Accessibility
+/// styles, Privacy & Permissions, Diagnostics, and session controls.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.controller});
 
@@ -20,9 +22,11 @@ class SettingsScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
+        final strings = controller.strings;
+
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Settings & Accessibility'),
+            title: Text(strings.settingsTitle),
           ),
           body: ListView(
             padding: CalloraSpacing.screenPadding,
@@ -36,7 +40,7 @@ class SettingsScreen extends StatelessWidget {
                         const Icon(CalloraIcons.darkMode),
                         const SizedBox(width: CalloraSpacing.xs),
                         Text(
-                          'Appearance & Dark Mode',
+                          strings.appearanceTitle,
                           style: context.textTheme.titleMedium,
                         ),
                       ],
@@ -74,10 +78,53 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
+                        const Icon(Icons.translate_rounded),
+                        const SizedBox(width: CalloraSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            strings.languageLabel,
+                            style: context.textTheme.titleMedium,
+                          ),
+                        ),
+                        CalloraToneChip(
+                          label: strings.rtlBadge,
+                          tone: controller.language.isRtl
+                              ? CalloraTone.warning
+                              : CalloraTone.info,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: CalloraSpacing.sm),
+                    Wrap(
+                      spacing: CalloraSpacing.xs,
+                      runSpacing: CalloraSpacing.xs,
+                      children: CalloraLanguage.values.map((lang) {
+                        return CalloraFilterChip(
+                          label: '${lang.nativeLabel} (${lang.code.toUpperCase()})',
+                          selected: controller.language == lang,
+                          onSelected: () => controller.setLanguage(lang),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: CalloraSpacing.xs),
+                    Text(
+                      strings.screenReaderHint,
+                      style: context.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: CalloraSpacing.md),
+              CalloraCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
                         const Icon(CalloraIcons.accessibility),
                         const SizedBox(width: CalloraSpacing.xs),
                         Text(
-                          'Accessibility Styles',
+                          strings.accessibilityTitle,
                           style: context.textTheme.titleMedium,
                         ),
                       ],
@@ -131,14 +178,32 @@ class SettingsScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Session & Onboarding',
+                      'Tools & Session',
                       style: context.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: CalloraSpacing.sm),
+                    CalloraButton(
+                      label: strings.privacyTitle,
+                      icon: Icons.shield_outlined,
+                      variant: CalloraButtonVariant.tonal,
+                      expanded: true,
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed(AppRoutes.privacy),
+                    ),
+                    const SizedBox(height: CalloraSpacing.sm),
+                    CalloraButton(
+                      label: strings.diagnosticsTitle,
+                      icon: Icons.analytics_outlined,
+                      variant: CalloraButtonVariant.outlined,
+                      expanded: true,
+                      onPressed: () => Navigator.of(context)
+                          .pushNamed(AppRoutes.diagnostics),
                     ),
                     const SizedBox(height: CalloraSpacing.sm),
                     CalloraButton(
                       label: 'Manage Push Notifications',
                       icon: Icons.notifications_outlined,
-                      variant: CalloraButtonVariant.tonal,
+                      variant: CalloraButtonVariant.outlined,
                       expanded: true,
                       onPressed: () => Navigator.of(context)
                           .pushNamed(AppRoutes.notifications),
@@ -177,7 +242,8 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: CalloraSpacing.sm),
                     CalloraButton(
-                      label: 'Sign Out of ${controller.activeCommunity.inviteCode}',
+                      label:
+                          'Sign Out of ${controller.activeCommunity.inviteCode}',
                       icon: Icons.logout_rounded,
                       variant: CalloraButtonVariant.outlined,
                       expanded: true,

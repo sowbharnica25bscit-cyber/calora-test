@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key>
+    <string>Callora</string>
+    <key>CFBundleName</key>
+    <string>callora</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.callora.app.callora</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Callora uses your location to show nearby safe zones, shelters, and active emergency incidents.</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>Callora shares your emergency beacon location with verified coordinators only when you trigger SOS.</string>
+    <key>NSContactsUsageDescription</key>
+    <string>Callora lets you import trusted family members into your offline emergency contacts list.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Callora uses the camera to attach incident photos to community alerts and announcements.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Callora accesses your photo library so you can select profile photos and safety map attachments.</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>es</string>
+        <string>ar</string>
+        <string>ta</string>
+    </array>
+</dict>
+</plist>

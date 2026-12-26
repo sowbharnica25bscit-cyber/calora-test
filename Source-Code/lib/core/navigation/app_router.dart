@@ -4,11 +4,13 @@ import '../../app/app_session_controller.dart';
 import '../../features/admin/presentation/admin_tools_screen.dart';
 import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/community/presentation/community_onboarding_screen.dart';
+import '../../features/diagnostics/presentation/diagnostics_screen.dart';
 import '../../features/map/presentation/map_screen.dart';
 import '../../features/messaging/presentation/messaging_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/offline/presentation/offline_cache_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
+import '../../features/privacy/presentation/privacy_settings_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/splash/presentation/splash_screen.dart';
@@ -95,6 +97,8 @@ class AppRouter {
       AppRoutes.map => MapScreen(controller: controller),
       AppRoutes.admin => AdminToolsScreen(controller: controller),
       AppRoutes.offline => OfflineCacheScreen(controller: controller),
+      AppRoutes.privacy => PrivacySettingsScreen(controller: controller),
+      AppRoutes.diagnostics => DiagnosticsScreen(controller: controller),
       _ => SplashScreen(controller: controller),
     };
   }

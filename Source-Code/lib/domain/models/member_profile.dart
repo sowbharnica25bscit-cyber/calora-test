@@ -55,13 +55,46 @@ enum ProfilePhotoPreset {
   final IconData icon;
 }
 
-/// Privacy preferences controlling what neighbor tiers can see on a profile.
+/// Controls which group tier may view a specific piece of member profile data.
+enum VisibilityScope {
+  community,
+  coordinatorsAndFamily,
+  familyOnly,
+  privateOnly,
+}
+
+extension VisibilityScopeX on VisibilityScope {
+  String get label {
+    switch (this) {
+      case VisibilityScope.community:
+        return 'Community';
+      case VisibilityScope.coordinatorsAndFamily:
+        return 'Coordinators & Family';
+      case VisibilityScope.familyOnly:
+        return 'Family Only';
+      case VisibilityScope.privateOnly:
+        return 'Only Me';
+    }
+  }
+}
+
+/// Privacy preferences controlling phone, address, location, medical details,
+/// notification permissions, and family/community visibility.
 class MemberPrivacySettings {
   const MemberPrivacySettings({
     this.sharePhoneWithNeighbors = true,
     this.shareAddressWithNeighbors = true,
     this.medicalNotesRespondersOnly = true,
     this.shareLiveLocation = true,
+    this.phoneVisibility = VisibilityScope.community,
+    this.addressVisibility = VisibilityScope.coordinatorsAndFamily,
+    this.locationVisibility = VisibilityScope.coordinatorsAndFamily,
+    this.medicalVisibility = VisibilityScope.coordinatorsAndFamily,
+    this.familyVisibilityEnabled = true,
+    this.communityVisibilityEnabled = true,
+    this.allowEmergencyNotifications = true,
+    this.allowGroupNotifications = true,
+    this.allowAnnouncementNotifications = true,
   });
 
   final bool sharePhoneWithNeighbors;
@@ -69,11 +102,30 @@ class MemberPrivacySettings {
   final bool medicalNotesRespondersOnly;
   final bool shareLiveLocation;
 
+  final VisibilityScope phoneVisibility;
+  final VisibilityScope addressVisibility;
+  final VisibilityScope locationVisibility;
+  final VisibilityScope medicalVisibility;
+  final bool familyVisibilityEnabled;
+  final bool communityVisibilityEnabled;
+  final bool allowEmergencyNotifications;
+  final bool allowGroupNotifications;
+  final bool allowAnnouncementNotifications;
+
   MemberPrivacySettings copyWith({
     bool? sharePhoneWithNeighbors,
     bool? shareAddressWithNeighbors,
     bool? medicalNotesRespondersOnly,
     bool? shareLiveLocation,
+    VisibilityScope? phoneVisibility,
+    VisibilityScope? addressVisibility,
+    VisibilityScope? locationVisibility,
+    VisibilityScope? medicalVisibility,
+    bool? familyVisibilityEnabled,
+    bool? communityVisibilityEnabled,
+    bool? allowEmergencyNotifications,
+    bool? allowGroupNotifications,
+    bool? allowAnnouncementNotifications,
   }) {
     return MemberPrivacySettings(
       sharePhoneWithNeighbors:
@@ -83,6 +135,20 @@ class MemberPrivacySettings {
       medicalNotesRespondersOnly:
           medicalNotesRespondersOnly ?? this.medicalNotesRespondersOnly,
       shareLiveLocation: shareLiveLocation ?? this.shareLiveLocation,
+      phoneVisibility: phoneVisibility ?? this.phoneVisibility,
+      addressVisibility: addressVisibility ?? this.addressVisibility,
+      locationVisibility: locationVisibility ?? this.locationVisibility,
+      medicalVisibility: medicalVisibility ?? this.medicalVisibility,
+      familyVisibilityEnabled:
+          familyVisibilityEnabled ?? this.familyVisibilityEnabled,
+      communityVisibilityEnabled:
+          communityVisibilityEnabled ?? this.communityVisibilityEnabled,
+      allowEmergencyNotifications:
+          allowEmergencyNotifications ?? this.allowEmergencyNotifications,
+      allowGroupNotifications:
+          allowGroupNotifications ?? this.allowGroupNotifications,
+      allowAnnouncementNotifications:
+          allowAnnouncementNotifications ?? this.allowAnnouncementNotifications,
     );
   }
 }
