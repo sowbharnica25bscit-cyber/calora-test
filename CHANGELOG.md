@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [621dc12] - 2026-12-26 10:11:32 IST
+
+- **Progression**: `8030020` --> `e591d7b` --> `621dc12`
+- **Old Commit Hash**: `8030020` (changelog commit: `e591d7b`)
+- **New Commit Hash**: `621dc12`
+- **Timestamp (IST)**: `2026-12-26 10:11:32 IST`
+- **Commit Message**: `docs(readme): add Callora overview, features, end users, and technical flow`
+
+### Progression Summary
+Replaced the placeholder root README.md with full Callora documentation for the GitHub repository.
+Listed the app name, all core features across Phases 1-20 plus privacy, i18n/RTL, error handling/analytics, and release prep.
+Documented the four end-user roles, a Mermaid technical flow diagram, repository layout, and quick run/test/build commands.
+
+### Keylogger Report
+Checked latest keylog setup/keylogger/Windows/logs/2026-12-24__15-06-58.log (6.8 KB, last written 2026-12-24 15:58:29).
+No newer keylogger .log file was recorded for the 2026-12-26 README update request.
+README.md was authored directly from the verified repository structure and implemented Callora source files.
+
+---
+
 ## [8030020] - 2026-12-26 10:01:31 IST
 
 - **Progression**: `0eece34` --> `2d5c10c` --> `8030020`
